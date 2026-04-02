@@ -30,6 +30,13 @@ export class VerifiablePresentation extends Document {
         return vp;
     }
 
+    static fromContent(content: JsonObject) {
+        const fields = VerifiablePresentation.getFields(content);
+        const vp = new VerifiablePresentation();
+        vp.setFields(fields);
+        return vp;
+    }
+
     async sign(privateKey: Ed25519PrivateSignatureKey, challenge: string, domain: string = "") {
         const options: JsonObject = { challenge };
         if (domain != "") {

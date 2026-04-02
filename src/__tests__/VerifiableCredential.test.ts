@@ -111,7 +111,9 @@ describe('Verifiable credentials test', () => {
         const vp = VerifiablePresentation.fromSdJwt(dummySdJwt);
         const challenge = "123456789";
         await vp.sign(sk, challenge);
-        const verified = await vp.verify(pk);
+        const content = vp.getContent();
+        const vpClone = VerifiablePresentation.fromContent(content);
+        const verified = await vpClone.verify(pk);
         expect(verified).toEqual(true);
     });
 });

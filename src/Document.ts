@@ -11,6 +11,24 @@ export class Document {
         this.fields = {};
     }
 
+    static getFields(content: JsonObject) {
+        const context = content["@context"];
+        if (!Array.isArray(context) || context.some((v) => typeof v != "string")) {
+            throw new Error("This document does not include a valid '@context' field");
+        }
+        const type = content.type;
+        if (!Array.isArray(type) || type.some((v) => typeof v != "string")) {
+            throw new Error("This document does not include a valid 'type' field");
+        }
+        const fields: JsonObject = {};
+        Object.keys(content).forEach((key) => {
+            if (key != "@context" && key != "type") {
+                fields[key] = content[key];
+            }
+        })
+        return fields;
+    }
+
     setFields(fields: JsonObject) {
         this.fields = fields;
     }
@@ -23,7 +41,7 @@ export class Document {
         return this.fields;
     }
 
-    getContent() {
+    getContent(): JsonObject {
         const content = {
             "@context": this.context,
             "type": this.type,
