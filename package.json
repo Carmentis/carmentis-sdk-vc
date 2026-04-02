@@ -1,0 +1,49 @@
+{
+  "name": "@cmts-dev/carmentis-sdk-vc",
+  "version": "1.0.0",
+  "type": "module",
+  "licence": "Apache 2.0",
+  "private": false,
+  "description": "SDK for processing Verifiable Credentials and associated documents",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vite build",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@cmts-dev/carmentis-sdk": "^1.20.1",
+    "@peculiar/x509": "^2.0.0",
+    "@scure/base": "^2.0.0",
+    "fast-xml-parser": "^5.5.9",
+    "reflect-metadata": "^0.2.2"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.0",
+    "@babel/preset-env": "^7.29.2",
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/git": "^10.0.1",
+    "@types/jest": "^30.0.0",
+    "babel-jest": "^30.3.0",
+    "jest": "^30.3.0",
+    "semantic-release": "^24.2.0",
+    "ts-jest": "^29.4.6",
+    "typescript": "^5.5.3",
+    "vite": "^8.0.3",
+    "vite-plugin-dts": "^4.5.4"
+  }
+}
