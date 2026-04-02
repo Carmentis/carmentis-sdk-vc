@@ -2,7 +2,7 @@ import { Document } from './Document';
 import { ProofEddsaJcs2022} from './ProofEddsaJcs2022';
 import {
     Ed25519PrivateSignatureKey,
-    Ed25519PublicSignatureKey
+    PublicSignatureKey
 } from '@cmts-dev/carmentis-sdk/server';
 
 export class VerifiableCredential extends Document {
@@ -28,7 +28,7 @@ export class VerifiableCredential extends Document {
         this.addFields({ proof });
     }
 
-    async verify(publicKey: Ed25519PublicSignatureKey) {
+    async verify(publicKey: PublicSignatureKey) {
         const proofEddsaJcs2022 = new ProofEddsaJcs2022;
         return await proofEddsaJcs2022.verifyProof(publicKey, this.getContent());
     }

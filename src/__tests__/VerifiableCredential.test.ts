@@ -1,5 +1,6 @@
 import { describe, expect } from '@jest/globals';
 import { VerifiableCredential } from '../VerifiableCredential';
+import { VerifiablePresentation } from '../VerifiablePresentation';
 import { CanonicalForm} from '../CanonicalForm';
 import { Ed25519PrivateSignatureKey } from '@cmts-dev/carmentis-sdk';
 
@@ -96,8 +97,21 @@ describe('Verifiable credentials test', () => {
 
     it("Should correctly sign and verify a VC", async () => {
         const sk = Ed25519PrivateSignatureKey.gen();
+        const pk = await sk.getPublicKey();
         const vc = new VerifiableCredential;
         await vc.sign(sk);
-        console.log(vc.getContent());
+        const verified = await vc.verify(pk);
+        expect(verified).toEqual(true);
+    });
+
+    it("Should correctly sign and verify a VP", async () => {
+        const sk = Ed25519PrivateSignatureKey.gen();
+        const pk = await sk.getPublicKey();
+        const dummySdJwt = "aB123xf4";
+        const vp = VerifiablePresentation.fromSdJwt(dummySdJwt);
+        const challenge = "123456789";
+        await vp.sign(sk, challenge);
+        const verified = await vp.verify(pk);
+        expect(verified).toEqual(true);
     });
 });

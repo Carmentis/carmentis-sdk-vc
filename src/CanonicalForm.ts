@@ -30,14 +30,14 @@ export class CanonicalForm {
 
     private toCanonicalForm(value: any): string {
         if (Array.isArray(value)) {
-            return `[${value.map(this.toCanonicalForm).join(",")}]`;
+            return `[${value.map(this.toCanonicalForm.bind(this)).join(",")}]`;
         }
 
         if (value && typeof value === "object") {
             const keys = Object.keys(value).sort();
-            return `{${keys.map((key) =>
-                JSON.stringify(key) + ":" + this.toCanonicalForm(value[key])
-            ).join(",")}}`;
+            return `{${keys.map((key) => {
+                return JSON.stringify(key) + ":" + this.toCanonicalForm(value[key])
+            }).join(",")}}`;
         }
 
         if (typeof value === "number" && !isFinite(value)) {

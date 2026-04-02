@@ -3,7 +3,7 @@ import { CanonicalForm } from "./CanonicalForm";
 import { JsonObject } from './types';
 import {
     Sha256CryptographicHash,
-    Ed25519PublicSignatureKey,
+    PublicSignatureKey,
     Ed25519PrivateSignatureKey,
     Utils
 } from '@cmts-dev/carmentis-sdk/server';
@@ -45,7 +45,7 @@ export class ProofEddsaJcs2022 {
     /**
      * Implements the algorithm described at https://www.w3.org/TR/vc-di-eddsa/#verify-proof-eddsa-jcs-2022
      */
-    async verifyProof(publicKey: Ed25519PublicSignatureKey, content: JsonObject) {
+    async verifyProof(publicKey: PublicSignatureKey, content: JsonObject) {
         const proof = content.proof;
         if (typeof proof !== "object" || proof === null || Array.isArray(proof)) {
             throw new Error("Field 'proof' is missing or has an invalid type");
@@ -61,6 +61,7 @@ export class ProofEddsaJcs2022 {
     }
 
     private getSignaturePayload(content: JsonObject, proof: JsonObject) {
+console.log('getSignaturePayload', content, proof);
         const hashManager = new Sha256CryptographicHash;
 
         const canonicalConfig = new CanonicalForm(proof);
