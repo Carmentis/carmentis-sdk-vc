@@ -4,10 +4,15 @@ import {
     Ed25519PrivateSignatureKey,
     PublicSignatureKey
 } from '@cmts-dev/carmentis-sdk/server';
+import {JsonObject} from "./types";
 
 export class VerifiableCredential extends Document {
-    constructor() {
-        super(
+    constructor(context: string[], type: string[]) {
+        super(context, type);
+    }
+
+    static createBlank() {
+        const vc = new VerifiableCredential(
             [
                 "https://www.w3.org/ns/credentials/v2",
                 "https://w3id.org/security/data-integrity/v1",
@@ -17,6 +22,14 @@ export class VerifiableCredential extends Document {
                 "VerifiableCredential"
             ]
         );
+        return vc;
+    }
+
+    static fromContent(content: JsonObject) {
+        const { context, type, fields } = VerifiableCredential.getPartsFromContent(content);
+        const vc = new VerifiableCredential(context, type);
+        vc.setFields(fields);
+        return vc;
     }
 
     async sign(privateKey: Ed25519PrivateSignatureKey) {

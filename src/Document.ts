@@ -11,7 +11,7 @@ export class Document {
         this.fields = {};
     }
 
-    static getFields(content: JsonObject) {
+    static getPartsFromContent(content: JsonObject) {
         const context = content["@context"];
         if (!Array.isArray(context) || context.some((v) => typeof v != "string")) {
             throw new Error("This document does not include a valid '@context' field");
@@ -26,7 +26,11 @@ export class Document {
                 fields[key] = content[key];
             }
         })
-        return fields;
+        return {
+            context: context as string[],
+            type: type as string[],
+            fields
+        };
     }
 
     setFields(fields: JsonObject) {

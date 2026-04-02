@@ -7,19 +7,24 @@ import {
 import {JsonObject} from "./types";
 
 export class VerifiablePresentation extends Document {
-    constructor() {
-        super(
+    constructor(context: string[], type: string[]) {
+        super(context, type);
+    }
+
+    static createBlank() {
+        const vp = new VerifiablePresentation(
             [
                 "https://www.w3.org/ns/credentials/v2"
             ],
             [
                 "VerifiablePresentation"
             ]
-        )
+        );
+        return vp;
     }
 
     static fromSdJwt(sdJwt: string) {
-        const vp = new VerifiablePresentation();
+        const vp = VerifiablePresentation.createBlank();
         vp.addFields({
             "verifiableCredential": [{
                 "@context": "https://www.w3.org/ns/credentials/v2",
@@ -31,8 +36,8 @@ export class VerifiablePresentation extends Document {
     }
 
     static fromContent(content: JsonObject) {
-        const fields = VerifiablePresentation.getFields(content);
-        const vp = new VerifiablePresentation();
+        const { context, type, fields } = VerifiablePresentation.getPartsFromContent(content);
+        const vp = new VerifiablePresentation(context, type);
         vp.setFields(fields);
         return vp;
     }

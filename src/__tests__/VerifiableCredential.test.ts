@@ -98,7 +98,7 @@ describe('Verifiable credentials test', () => {
     it("Should correctly sign and verify a VC", async () => {
         const sk = Ed25519PrivateSignatureKey.gen();
         const pk = await sk.getPublicKey();
-        const vc = new VerifiableCredential;
+        const vc = VerifiableCredential.createBlank();
         await vc.sign(sk);
         const verified = await vc.verify(pk);
         expect(verified).toEqual(true);
