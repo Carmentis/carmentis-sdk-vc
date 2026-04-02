@@ -61,7 +61,6 @@ export class ProofEddsaJcs2022 {
     }
 
     private getSignaturePayload(content: JsonObject, proof: JsonObject) {
-console.log('getSignaturePayload', content, proof);
         const hashManager = new Sha256CryptographicHash;
 
         const canonicalConfig = new CanonicalForm(proof);
