@@ -3,7 +3,7 @@ import { ProofEddsaJcs2022} from './ProofEddsaJcs2022';
 import {
     Ed25519PrivateSignatureKey,
     Ed25519PublicSignatureKey
-} from '@cmts-dev/carmentis-sdk';
+} from '@cmts-dev/carmentis-sdk/server';
 
 export class VerifiableCredential extends Document {
     constructor() {

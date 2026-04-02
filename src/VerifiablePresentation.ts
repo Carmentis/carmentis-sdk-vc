@@ -2,7 +2,7 @@ import { Document } from "./Document";
 import { ProofEddsaJcs2022} from "./ProofEddsaJcs2022";
 import {
     Ed25519PrivateSignatureKey, Ed25519PublicSignatureKey
-} from '@cmts-dev/carmentis-sdk';
+} from '@cmts-dev/carmentis-sdk/server';
 import {JsonObject} from "./types";
 
 export class VerifiablePresentation extends Document {

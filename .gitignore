@@ -1,3 +1,5 @@
+pnpm-lock*
+pnpm-workspace*
 .claude
 .idea
 dist
