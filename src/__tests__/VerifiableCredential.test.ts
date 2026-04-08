@@ -1,8 +1,7 @@
-import { describe, expect } from '@jest/globals';
 import { VerifiableCredential } from '../VerifiableCredential';
 import { VerifiablePresentation } from '../VerifiablePresentation';
 import { CanonicalForm} from '../CanonicalForm';
-import { Ed25519PrivateSignatureKey } from '@cmts-dev/carmentis-sdk';
+import { Ed25519PrivateSignatureKey } from '@cmts-dev/carmentis-sdk-core';
 
 // from https://www.rfc-editor.org/rfc/rfc8785#section-3.2.2
 const TEST_OBJECT =   {

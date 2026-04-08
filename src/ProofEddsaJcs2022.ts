@@ -6,7 +6,7 @@ import {
     PublicSignatureKey,
     Ed25519PrivateSignatureKey,
     Utils
-} from '@cmts-dev/carmentis-sdk/server';
+} from '@cmts-dev/carmentis-sdk-core';
 
 export class ProofEddsaJcs2022 {
     private creationDate: Date;

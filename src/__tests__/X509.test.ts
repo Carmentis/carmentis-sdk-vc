@@ -1,6 +1,6 @@
-import { describe, expect } from '@jest/globals';
+
 import { X509 } from '../X509';
-import * as fs from 'fs';
+import * as fs from 'node:fs';
 
 describe('X509 test', () => {
     it("Should parse an X509 certificate", async() => {
