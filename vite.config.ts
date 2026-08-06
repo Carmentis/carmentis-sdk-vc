@@ -1,18 +1,20 @@
-import { defineConfig } from "vite";
-import dts from "vite-plugin-dts";
-import {resolve} from "node:path";
+import { resolve } from 'node:path'
+import { defineConfig } from 'vite'
+import dts from 'vite-plugin-dts'
+import { nodePolyfills } from 'vite-plugin-node-polyfills';
 
 export default defineConfig({
-  build: {
-    lib: {
-      entry: resolve(import.meta.dirname, 'src/index.ts'),
-      name: "CarmentisJsonRpc",
-      fileName: (format: string) => `carmentis-sdk-vc.${format}`,
-      formats: ["cjs", "es"],
+    plugins: [
+        nodePolyfills(),
+        dts({ rollupTypes: false }),
+    ],
+    build: {
+        lib: {
+            entry: resolve(import.meta.dirname, 'src/carmentis-sdk-vc.ts'),
+            name: 'CarmentisSDKVc',
+            formats: ['es', 'cjs'],
+            fileName: (format) => `carmentis-sdk-vc.${format === 'es' ? 'js' : 'cjs'}`,
+        },
+        sourcemap: false,
     },
-    sourcemap: true,
-  },
-  plugins: [
-    dts({  rollupTypes: true, exclude: ['src/__tests__/*'] }),
-  ],
-});
+})

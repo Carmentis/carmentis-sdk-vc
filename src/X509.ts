@@ -1,33 +1,20 @@
-import * as x509 from "@peculiar/x509";
-import { XMLParser } from "fast-xml-parser";
+import { X509Certificate } from "@peculiar/x509";
+export type { X509Certificate, PublicKey } from "@peculiar/x509";
+
+const DN_OIDS: Record<string, [ string, string ]> = {
+    "2.5.4.3": [ "CN", "Common Name" ],
+    "2.5.4.6": [ "C", "Country Name" ],
+    "2.5.4.7": [ "L", "Locality Name" ],
+    "2.5.4.8": [ "S", "State or Province Name"],
+    "2.5.4.9": [ "Street", "Street Address" ],
+};
 
 export class X509 {
-    private cert: x509.X509Certificate;
-
-    constructor(cert: x509.X509Certificate) {
-        this.cert = cert;
-    }
-
-    getCert() {
-        return this.cert;
-    }
-
-    static async fetchRootCertificates() {
-        const url = "https://messervices.cyber.gouv.fr/visas/tl-fr.xml";
-        const response = await fetch(url);
-
-        if (!response.ok) {
-            throw new Error(`Response status: ${response.status}`);
-        }
-        const XMLData = await response.text();
-        const parser = new XMLParser();
-        const obj = parser.parse(XMLData);
-        const list = obj.TrustServiceStatusList.TrustServiceProviderList.TrustServiceProvider;
-        return obj;
-    }
-
-    static fromEncodedCert(content: any) {
-        const cert = new x509.X509Certificate(content);
-        return new X509(cert);
+    static decodeX5c(x5c: string[]) {
+        const certificates = x5c.map((x509) => {
+            const cert = new X509Certificate(x509);
+            return cert;
+        });
+        return certificates;
     }
 }
