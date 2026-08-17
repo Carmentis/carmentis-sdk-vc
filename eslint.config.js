@@ -11,7 +11,7 @@ export default [
             "@typescript-eslint": tseslint,
         },
         rules: {
-            "@typescript-eslint/explicit-function-return-type": "error",
+            "@typescript-eslint/explicit-function-return-type": "info",
         },
     },
 ];

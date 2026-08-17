@@ -10,7 +10,7 @@ const DN_OIDS: Record<string, [ string, string ]> = {
 };
 
 export class X509 {
-    static decodeX5c(x5c: string[]) {
+    static decodeX5c(x5c: string[]): X509Certificate[] {
         const certificates = x5c.map((x509) => {
             const cert = new X509Certificate(x509);
             return cert;

@@ -1,10 +1,12 @@
 {
   "directory": "src",
   "name": "carmentis-sdk-vc",
-  "delete": true,
+  "delete": false,
   "exclude": [
     "\\.d\\.ts$",
+    "src/old",
     "\\.js$",
-    "\\.spec\\.ts$"
+    "\\.spec\\.ts$",
+    "carmentis-sdk-vc\\.ts$"
   ]
 }
