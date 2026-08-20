@@ -58,7 +58,7 @@ export class SdJwtIssuer
     // Create JWT structure (header.payload.signature)
     const headerStr = JSON.stringify({
       alg: options.signer.getAlgorithm(),
-      typ: "vc+sd-jwt",
+      typ: "vc+sd-jwt-w3c",
       kid: options.signer.getKeyId(),
     });
     const headerB64 = Buffer.from(headerStr, "utf8").toString("base64url");

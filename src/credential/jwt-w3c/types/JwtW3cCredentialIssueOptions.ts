@@ -1,7 +1,7 @@
-export interface JwtW3cIssueOptions {
-  issuanceDate?: Date;
-  expirationDate?: Date;
-  credentialSubjectId?: string;
+import {ICredentialIssuerOptions} from "../../../core/ICredentialIssuer";
+
+export interface JwtW3cCredentialIssueOptions extends ICredentialIssuerOptions {
+
   credentialId?: string;
   type?: string | string[];
   context?: string | (string | Record<string, unknown>)[];

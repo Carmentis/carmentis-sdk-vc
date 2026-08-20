@@ -1,7 +1,7 @@
 import { JwtW3cCredential } from "./JwtW3cCredential";
 import { JwtW3cPresentation } from "./JwtW3cPresentation";
-import { JwtW3cPresentationPayload } from "./JwtW3cPresentationPayload";
-import { W3cVerifiablePresentation } from "./W3cVerifiablePresentation";
+import { JwtW3cPresentationPayload } from "./types/JwtW3cPresentationPayload";
+import { W3cVerifiablePresentation } from "./types/W3cVerifiablePresentation";
 import {ICredential} from "../../core/ICredential";
 import {IPresentationRequest} from "../../core/IPresentationRequest";
 import {ICredentialPresenter} from "../../core/ICredentialPresenter";

@@ -1,23 +1,23 @@
 
 import { JwtW3cCredential } from "./JwtW3cCredential";
-import { JwtW3cIssueOptions } from "./JwtW3cIssueOptions";
-import { JwtW3cCredentialPayload } from "./JwtW3cCredentialPayload";
-import { W3cVerifiableCredential } from "./W3cVerifiableCredential";
+import { JwtW3cCredentialIssueOptions } from "./types/JwtW3cCredentialIssueOptions";
+import { JwtW3cCredentialPayload } from "./types/JwtW3cCredentialPayload";
+import { W3cVerifiableCredential } from "./types/W3cVerifiableCredential";
 import {ICredentialIssuer} from "../../core/ICredentialIssuer";
 import {Claim} from "../../core/Claim";
 import {ICredential} from "../../core/ICredential";
 import {SignJWT} from "jose";
-import {JwtW3cPresentationPayload} from "./JwtW3cPresentationPayload";
+import {JwtW3cPresentationPayload} from "./types/JwtW3cPresentationPayload";
 import {JwtW3cPresentation} from "./JwtW3cPresentation";
 import {ICryptoCredentialSigner} from "../../core/ISigner";
 
-export class JwtW3cIssuer implements ICredentialIssuer<JwtW3cCredentialPayload, JwtW3cCredential, JwtW3cIssueOptions> {
+export class JwtW3cIssuer implements ICredentialIssuer<JwtW3cCredentialPayload, JwtW3cCredential, JwtW3cCredentialIssueOptions> {
 
 
   async issue(
       signer: ICryptoCredentialSigner<JwtW3cCredentialPayload, JwtW3cCredential>,
       claims: Claim[],
-      options: JwtW3cIssueOptions
+      options: JwtW3cCredentialIssueOptions
   ): Promise<ICredential> {
 
     const credentialSubject: Record<string, unknown> = {};
@@ -59,23 +59,6 @@ export class JwtW3cIssuer implements ICredentialIssuer<JwtW3cCredentialPayload, 
     };
 
     return await signer.signCredential(payload)
-    /*
-    const header = Buffer.from(
-      JSON.stringify({ alg: "EdDSA", typ: "JWT" })
-    ).toString("base64url");
-
-    const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-    const signingInput = `${header}.${body}`;
-
-    const signature = await signer.sign(
-      signingInput
-    );
-    const signatureB64 = signature.toString("base64url");
-
-    const jwt = `${signingInput}.${signatureB64}`;
-    return JwtW3cCredential.fromCompactJwt(jwt);
-
-     */
   }
 
   private setClaimAtPath(

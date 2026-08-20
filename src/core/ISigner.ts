@@ -1,9 +1,9 @@
-import {JwtW3cCredentialPayload} from "../credential/jwt-w3c/JwtW3cCredentialPayload";
+import {JwtW3cCredentialPayload} from "../credential/jwt-w3c/types/JwtW3cCredentialPayload";
 import {JwtW3cCredential} from "../credential/jwt-w3c/JwtW3cCredential";
 import {ICredential} from "./ICredential";
 import {base64url, JWK, jwtVerify, SignJWT} from "jose";
 import {CryptoEncoderFactory, PrivateSignatureKey, PublicSignatureKey} from "@cmts-dev/carmentis-sdk-core";
-import {JwtW3cPresentationPayload} from "../credential/jwt-w3c/JwtW3cPresentationPayload";
+import {JwtW3cPresentationPayload} from "../credential/jwt-w3c/types/JwtW3cPresentationPayload";
 import {JwtW3cPresentation} from "../credential/jwt-w3c/JwtW3cPresentation";
 import {IPresentation} from "./IPresentation";
 

@@ -1,6 +1,6 @@
 
-import { JwtW3cCredentialPayload } from "./JwtW3cCredentialPayload";
-import { W3cVerifiableCredential } from "./W3cVerifiableCredential";
+import { JwtW3cCredentialPayload } from "./types/JwtW3cCredentialPayload";
+import { W3cVerifiableCredential } from "./types/W3cVerifiableCredential";
 import {ICredential} from "../../core/ICredential";
 import {ClaimFilter} from "../../core/ClaimFilter";
 import {Claim} from "../../core/Claim";

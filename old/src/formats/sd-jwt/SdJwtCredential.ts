@@ -15,7 +15,7 @@ export interface ISdJwtVcPayload {
 
 /**
  * SD-JWT VC credential implementation.
- * Represents a credential with selective disclosure (dc+sd-jwt format per DCQL).
+ * Represents a credential with selective disclosure (dc+sd-jwt-w3c format per DCQL).
  */
 export class SdJwtCredential extends Credential {
   private readonly _format = CredentialFormat.DC_SD_JWT;

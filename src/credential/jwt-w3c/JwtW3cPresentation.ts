@@ -1,6 +1,6 @@
 
-import { JwtW3cPresentationPayload } from "./JwtW3cPresentationPayload";
-import { W3cVerifiablePresentation } from "./W3cVerifiablePresentation";
+import { JwtW3cPresentationPayload } from "./types/JwtW3cPresentationPayload";
+import { W3cVerifiablePresentation } from "./types/W3cVerifiablePresentation";
 import {IPresentation} from "../../core/IPresentation";
 import {Claim} from "../../core/Claim";
 import {ClaimFilter} from "../../core/ClaimFilter";
