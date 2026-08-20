@@ -76,7 +76,7 @@ export class SdJwtCredential extends Credential {
   /**
    * Decode an SD-JWT VC credential from a compact format string.
    * Format: <JWT>~<disclosure1>~<disclosure2>~...[~<key-binding-jwt>]
-   * This does NOT verify the signature - use a IVerifier for that.
+   * This does NOT verify the signature - use a ISignatureVerifier for that.
    */
   static fromCompact(compact: string): SdJwtCredential {
     const parts = compact.split("~");

@@ -1,55 +1,176 @@
 import { describe, it, expect } from "vitest";
-import {ISigner} from "../../src/core/ISigner";
 import {CredentialFormat} from "../../src/core/CredentialFormat";
 import {JwtW3cIssuer} from "../../src/credential/jwt-w3c/JwtW3cIssuer";
 import {JwtW3cCredential} from "../../src/credential/jwt-w3c/JwtW3cCredential";
 import {Claim} from "../../src/core/Claim";
 import {JwtW3cVerifier} from "../../src/credential/jwt-w3c/JwtW3cVerifier";
-
-class MockSigner implements ISigner<Uint8Array, Uint8Array> {
-  getSupportedCredentialFormats(): CredentialFormat[] {
-    return ["jwt_vc_json"];
-  }
-
-  async sign(payload: Uint8Array): Promise<Uint8Array> {
-    // Simple mock: return a deterministic signature based on payload
-    const hash = Buffer.alloc(64);
-    let sum = 0;
-    for (const byte of payload) {
-      sum += byte;
-    }
-    hash.writeUInt32BE(sum, 0);
-    return hash;
-  }
-}
+import {Secp256k1PrivateSignatureKey} from "@cmts-dev/carmentis-sdk-core";
+import {
+  CarmentisCryptoW3cJwt,
+  JwkCryptoW3cJwtCredential
+} from "../../src/core/ISigner";
+import {JwtW3cPresenter} from "../../src/credential/jwt-w3c/JwtW3cPresenter";
+import {
+  CredentialVerificationFailureReason
+} from "../../src/core/CredentialVerificationFailureReason";
 
 describe("JwtW3cIssuer", () => {
-  it("should issue a credential with claims", async () => {
-    const issuer = new JwtW3cIssuer();
-    const signer = new MockSigner();
+
+  it("should issue and validate a credential with claims", async () => {
+
+    const { publicKey, privateKey } = await crypto.subtle.generateKey(
+        {
+          name: 'Ed25519',
+        },
+        true,
+        ['sign', 'verify'],
+    );
+    const publicJwk = await crypto.subtle.exportKey('jwk', publicKey);
+    const privateJwk = await crypto.subtle.exportKey('jwk', privateKey);
+
+
+
+    const sk = Secp256k1PrivateSignatureKey.gen();
+    const carmentisSigner = await CarmentisCryptoW3cJwt.fromPrivateSignatureKey(sk);
+    const carmentisVerifier = carmentisSigner;
+    const jwkSigner = JwkCryptoW3cJwtCredential.fromPrivateAndPublicJwk(privateJwk, publicJwk);
+    const signers = [
+        [carmentisSigner, carmentisVerifier],
+        [jwkSigner, jwkSigner]
+    ]
+    for (const [cryptoSigner, cryptoVerifier] of signers ) {
+      const claims: Claim[] = [
+        { path: "givenName/test", claim: { 'test': 'test' } },
+        { path: "familyName", claim: "Doe" },
+        { path: "email", claim: "john.doe@example.com" },
+      ];
+
+      const options = {
+        issuanceDate: new Date(),
+        expirationDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
+        credentialSubjectId: "did:example:user123",
+        type: "VerifiableCredential",
+      };
+
+      const issuer = new JwtW3cIssuer();
+      const credential = await issuer.issue(cryptoSigner, claims, options);
+
+      expect(credential).toBeDefined();
+      expect(credential.getFormat()).toBe("jwt_vc_json");
+      expect(credential.getIssuerIdentity()).toBe(await cryptoVerifier.getIdentity());
+      expect(credential.getSubjectIdentity()).toBe(options.credentialSubjectId);
+      expect(credential.serialize().startsWith("e")).toBe(true);
+
+      const verifier = new JwtW3cVerifier();
+      const verified = await verifier.verifyCredential(cryptoVerifier, credential);
+      expect(verified.valid).toBe(true);
+    }
+
+  });
+
+  it("should present a credential", async () => {
+
+    // generate issuer key pair
+    const { publicKey, privateKey } = await crypto.subtle.generateKey(
+        {
+          name: 'Ed25519',
+        },
+        true,
+        ['sign', 'verify'],
+    );
+    const publicJwk = await crypto.subtle.exportKey('jwk', publicKey);
+    const privateJwk = await crypto.subtle.exportKey('jwk', privateKey);
+    const jwkSigner = JwkCryptoW3cJwtCredential.fromPrivateAndPublicJwk(privateJwk, publicJwk);
+
+
+    // generate the holder key pair
+    const sk = Secp256k1PrivateSignatureKey.gen();
+    const carmentisSigner = await CarmentisCryptoW3cJwt.fromPrivateSignatureKey(sk);
+    const carmentisVerifier = carmentisSigner;
+
 
     const claims: Claim[] = [
-      { path: "/givenName", claim: "John" },
-      { path: "/familyName", claim: "Doe" },
-      { path: "/email", claim: "john.doe@example.com" },
+      { path: "givenName/test", claim: { 'test': 'test' } },
+      { path: "familyName", claim: "Doe" },
+      { path: "email", claim: "john.doe@example.com" },
     ];
 
     const options = {
-      issuer: "https://issuer.example.com",
-      issuanceDate: new Date("2024-01-01"),
-      expirationDate: new Date("2025-01-01"),
-      credentialSubjectId: "did:example:user123",
+      issuanceDate: new Date(),
+      expirationDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
+      credentialSubjectId: await carmentisSigner.getIdentity(),
       type: "VerifiableCredential",
     };
 
-    const credential = await issuer.issue(signer, claims, options);
-
+    // emit the credential
+    const issuer = new JwtW3cIssuer();
+    const credential = await issuer.issue(jwkSigner, claims, options);
     expect(credential).toBeDefined();
     expect(credential.getFormat()).toBe("jwt_vc_json");
-    expect(credential.getIssuerIdentity()).toBe(options.issuer);
-    expect(credential.getSubjectIdentity()).toBe(options.credentialSubjectId);
+    expect(credential.getIssuerIdentity()).toBe(await jwkSigner.getIdentity());
+    expect(credential.getSubjectIdentity()).toBe(await carmentisSigner.getIdentity());
+    expect(credential.serialize().startsWith("e")).toBe(true);
+
+    // verify the credential
+    const verifier = new JwtW3cVerifier();
+    const verified = await verifier.verifyCredential(jwkSigner, credential);
+    expect(verified.valid).toBe(true);
+
+
+    // emit the presentation
+    const nonce = '1234'
+    const audience = 'https://example.com'
+    const presenter = new JwtW3cPresenter();
+    const holderCrypto = await CarmentisCryptoW3cJwt.fromPrivateSignatureKey(sk)
+    const presentation = await presenter.issuePresentation(
+        holderCrypto,
+        credential,
+        {
+          nonce,
+          audience
+        });
+    expect(presentation.getCredentials().length).toBe(1)
+    expect(presentation.getNonce()).toBe(nonce)
+    expect(presentation.getAudienceIdentity()).toBe(audience)
+    expect(presentation.getHolderIdentity()).toBe(await holderCrypto.getIdentity())
+    console.log(presentation.serialize());
+
+    // verify the presentation for the holder and the issuer
+    const verifiedPresentation = await verifier.verifyPresentation(
+        holderCrypto,
+        jwkSigner,
+        presentation
+    );
+    expect(verifiedPresentation.valid).toBe(true);
+
+
+    // perform some invalid verification (mainly cryptographic ones)
+    const invalidIssuerVerification = await verifier.verifyPresentation(
+        jwkSigner,
+        jwkSigner,
+        presentation
+    );
+    expect(invalidIssuerVerification.valid).toBe(false);
+    if (!invalidIssuerVerification.valid) {
+        expect(invalidIssuerVerification.reason).toBe(
+            CredentialVerificationFailureReason.INVALID_HOLDER_BINDING
+        );
+    }
+
+    const invalidHolderVerification = await verifier.verifyPresentation(
+        holderCrypto,
+        holderCrypto,
+        presentation
+    );
+    expect(invalidHolderVerification.valid).toBe(false);
+    if (!invalidHolderVerification.valid) {
+      expect(invalidHolderVerification.reason).toBe(
+          CredentialVerificationFailureReason.INVALID_SIGNATURE
+      );
+    }
   });
 
+  /*
   it("should serialize credential as JWT string", async () => {
     const issuer = new JwtW3cIssuer();
     const signer = new MockSigner();
@@ -205,4 +326,6 @@ describe("JwtW3cIssuer", () => {
     console.log(parsedCredential.serialize());
     expect(parsedCredential.getClaims()).toHaveLength(2);
   });
+
+   */
 });

@@ -5,11 +5,10 @@ import { ICredential } from "./ICredential";
  * Performs a matching query on a set of credentials.
  */
 export interface ICredentialsMatching<
-  TQuery = DcqlQuery,
-  TCredentialMatchingOptions = unknown
+  TCredentialMatchingOptions = any
 > {
   match(
-    query: TQuery,
+    query: DcqlQuery,
     credentials: ICredential[],
     options?: TCredentialMatchingOptions
   ): Promise<ICredential[]>;

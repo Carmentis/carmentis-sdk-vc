@@ -91,7 +91,7 @@ export class W3cJwtCredential extends Credential {
 
   /**
    * Decode a W3C JWT credential from a compact JWT string.
-   * This does NOT verify the signature - use a IVerifier for that.
+   * This does NOT verify the signature - use a ISignatureVerifier for that.
    */
   static fromCompactJwt(jwt: string): W3cJwtCredential {
     const parts = jwt.split(".");

@@ -1,12 +1,8 @@
 import { Claim } from "./Claim";
 import { ClaimFilter } from "./ClaimFilter";
 import { CredentialFormat } from "./CredentialFormat";
-import { IIssuerVerifier } from "./IIssuerVerifier";
 
-export interface ICredential<
-  TSubjectIdentity = unknown,
-  TIssuerIdentity = unknown
-> {
+export interface ICredential {
   /**
    * The credential's own format. Needed to route a heterogeneous
    * array of credentials (JWT-VC + SD-JWT + mDoc mixed, as held by
@@ -15,11 +11,8 @@ export interface ICredential<
    */
   getFormat(): CredentialFormat;
 
-  getSubjectIdentity(): TSubjectIdentity;
-  getIssuerIdentity(): TIssuerIdentity;
-
-  /** Identity/key material of the issuer, usable to verify this credential's signature. */
-  getIssuerVerifier(): IIssuerVerifier<TIssuerIdentity>;
+  getSubjectIdentity(): string;
+  getIssuerIdentity(): string;
 
   getClaims(filter?: ClaimFilter): Claim[];
 
@@ -46,8 +39,8 @@ export interface ICredential<
 
   /**
    * Returns the wire-transmissible serialized form of the credential
-   * (compact JWT, compact SD-JWT with disclosures, CBOR mDoc, ...),
+   * (compact JWT, compact SD-JWT with disclosures, ...),
    * in whatever encoding is canonical for its format.
    */
-  serialize(): string | Uint8Array;
+  serialize(): string;
 }

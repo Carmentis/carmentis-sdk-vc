@@ -6,5 +6,4 @@
 export type CredentialFormat =
   | "jwt_vc_json"
   | "vc+sd-jwt"
-  | "mso_mdoc"
   | (string & {});

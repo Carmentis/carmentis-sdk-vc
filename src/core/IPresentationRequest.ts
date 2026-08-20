@@ -11,5 +11,4 @@ import { ClaimFilter } from "./ClaimFilter";
 export interface IPresentationRequest {
   nonce: string;
   audience: string;
-  disclosedClaims: ClaimFilter[];
 }

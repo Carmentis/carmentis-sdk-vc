@@ -1,6 +1,6 @@
 import type { Credential } from "./Credential";
 import { Credential } from "./Credential";
-import type { IVerifier } from "./IVerifier";
+import type { IVerifier } from "./ISignatureVerifier";
 import type { IVerificationResult } from "./IVerificationResult";
 import type { ICredentialIssuerInfo } from "./Credential";
 import type { IClaimsDisclosure } from "./IClaimsDisclosure";

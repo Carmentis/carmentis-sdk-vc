@@ -1,6 +1,6 @@
 import { W3cVerifiableCredential } from "./W3cVerifiableCredential";
 
-export interface JwtW3cPayload {
+export interface JwtW3cCredentialPayload {
   iss: string;
   sub?: string;
   aud?: string | string[];

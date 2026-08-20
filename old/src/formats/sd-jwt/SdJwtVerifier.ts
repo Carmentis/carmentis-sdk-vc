@@ -1,4 +1,4 @@
-import type { IVerifier } from "../../core/IVerifier";
+import type { IVerifier } from "../../core/ISignatureVerifier";
 import type { IVerificationResult } from "../../core/IVerificationResult";
 import type { IVerifier as CryptoVerifier } from "../../crypto/ISigner";
 import { SdJwtCredential } from "./SdJwtCredential";

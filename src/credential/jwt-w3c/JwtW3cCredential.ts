@@ -1,17 +1,16 @@
 
-import { JwtW3cPayload } from "./JwtW3cPayload";
+import { JwtW3cCredentialPayload } from "./JwtW3cCredentialPayload";
 import { W3cVerifiableCredential } from "./W3cVerifiableCredential";
 import {ICredential} from "../../core/ICredential";
-import {IIssuerVerifier} from "../../core/IIssuerVerifier";
 import {ClaimFilter} from "../../core/ClaimFilter";
 import {Claim} from "../../core/Claim";
 
-export class JwtW3cCredential implements ICredential<string, string> {
+export class JwtW3cCredential implements ICredential {
   private readonly raw: string;
-  private readonly payload: JwtW3cPayload;
+  private readonly payload: JwtW3cCredentialPayload;
   private readonly vc: W3cVerifiableCredential;
 
-  private constructor(raw: string, payload: JwtW3cPayload) {
+  private constructor(raw: string, payload: JwtW3cCredentialPayload) {
     this.raw = raw;
     this.payload = payload;
     this.vc = payload.vc;
@@ -41,13 +40,6 @@ export class JwtW3cCredential implements ICredential<string, string> {
 
   getIssuerIdentity(): string {
     return this.payload.iss;
-  }
-
-  getIssuerVerifier(): IIssuerVerifier<string> {
-    return {
-      getSupportedCredentialFormats: () => ["jwt_vc_json"],
-      getIdentity: () => this.payload.iss,
-    };
   }
 
   getClaims(filter?: ClaimFilter): Claim[] {
@@ -94,11 +86,11 @@ export class JwtW3cCredential implements ICredential<string, string> {
     return this.vc;
   }
 
-  getPayload(): JwtW3cPayload {
+  getPayload(): JwtW3cCredentialPayload {
     return this.payload;
   }
 
-  private static decodePayload(encoded: string): JwtW3cPayload {
+  private static decodePayload(encoded: string): JwtW3cCredentialPayload {
     const json = Buffer.from(encoded, "base64url").toString("utf-8");
     return JSON.parse(json);
   }
