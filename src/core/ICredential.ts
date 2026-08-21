@@ -17,7 +17,7 @@ export interface ICredential {
   getClaims(filter?: ClaimFilter): Claim[];
 
   /** Undefined when the format/issuance does not carry an issuance timestamp. */
-  getIssuedAt(): Date | undefined;
+  getValidFrom(): Date | undefined;
 
   /** Undefined when the credential does not carry an expiration. */
   getValidUntil(): Date | undefined;

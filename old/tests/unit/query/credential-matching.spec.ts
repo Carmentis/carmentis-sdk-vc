@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { CredentialMatching } from "../../../src/old/query/CredentialMatching";
 import { W3cJwtCredential } from "../../../src/old/formats/w3c-jwt/W3cJwtCredential";
-import { SdJwtCredential } from "../../../src/old/formats/sd-jwt-w3c/SdJwtCredential";
+import { SdJwtCredential } from "../../../src/old/formats/sd-jose-w3c/SdJwtCredential";
 import { CredentialFormat } from "../../../src/old/core/CredentialFormat";
 
 describe("CredentialMatching - DCQL Query Processing", () => {
@@ -10,8 +10,8 @@ describe("CredentialMatching - DCQL Query Processing", () => {
       const query = {
         credentials: [
           {
-            id: "sd-jwt-w3c-credential",
-            format: "dc+sd-jwt-w3c",
+            id: "sd-jose-w3c-credential",
+            format: "dc+sd-jose-w3c",
             meta: { vct_values: ["https://example.com/credentials/id"] },
           },
         ],
@@ -25,8 +25,8 @@ describe("CredentialMatching - DCQL Query Processing", () => {
       const query = {
         credentials: [
           {
-            id: "sd-jwt-w3c-credential",
-            format: "dc+sd-jwt-w3c",
+            id: "sd-jose-w3c-credential",
+            format: "dc+sd-jose-w3c",
             meta: { vct_values: ["https://example.com/credentials/id"] },
           },
         ],
@@ -52,7 +52,7 @@ describe("CredentialMatching - DCQL Query Processing", () => {
         credentials: [
           {
             id: "sdjwt_credential",
-            format: "dc+sd-jwt-w3c",
+            format: "dc+sd-jose-w3c",
             meta: {
               vct_values: ["https://example.com/credentials/id"],
             },
@@ -78,8 +78,8 @@ describe("CredentialMatching - DCQL Query Processing", () => {
       const query = {
         credentials: [
           {
-            id: "sd-jwt-w3c-cred",
-            format: "dc+sd-jwt-w3c",
+            id: "sd-jose-w3c-cred",
+            format: "dc+sd-jose-w3c",
             meta: { vct_values: ["https://example.com/credentials/id"] },
           },
         ],
@@ -177,8 +177,8 @@ describe("CredentialMatching - DCQL Query Processing", () => {
       const query = {
         credentials: [
           {
-            id: "sd-jwt-w3c-cred",
-            format: "dc+sd-jwt-w3c",
+            id: "sd-jose-w3c-cred",
+            format: "dc+sd-jose-w3c",
             meta: { vct_values: ["https://example.com/credentials/id"] },
             claims: [
               { path: ["name"] },
@@ -216,8 +216,8 @@ describe("CredentialMatching - DCQL Query Processing", () => {
       const query = {
         credentials: [
           {
-            id: "sd-jwt-w3c-cred",
-            format: "dc+sd-jwt-w3c",
+            id: "sd-jose-w3c-cred",
+            format: "dc+sd-jose-w3c",
             meta: { vct_values: ["https://example.com/credentials/id"] },
           },
         ],
@@ -249,7 +249,7 @@ describe("CredentialMatching - DCQL Query Processing", () => {
         credentials: [
           {
             id: "test-cred",
-            format: "dc+sd-jwt-w3c",
+            format: "dc+sd-jose-w3c",
             meta: { vct_values: ["https://example.com/credentials/id"] },
           },
         ],
@@ -263,12 +263,12 @@ describe("CredentialMatching - DCQL Query Processing", () => {
   });
 
   describe("Format requirement extraction", () => {
-    it("should recognize dc+sd-jwt-w3c format", () => {
+    it("should recognize dc+sd-jose-w3c format", () => {
       const query = {
         credentials: [
           {
-            id: "sd-jwt-w3c-cred",
-            format: "dc+sd-jwt-w3c",
+            id: "sd-jose-w3c-cred",
+            format: "dc+sd-jose-w3c",
           },
         ],
       };

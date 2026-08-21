@@ -1,16 +1,16 @@
-import { JwtW3cCredential } from "./JwtW3cCredential";
+import { JoseW3cCredential } from "./JoseW3cCredential";
 import {ICredentialVerifier} from "../../core/ICredentialVerifier";
 import {ICredential} from "../../core/ICredential";
 import {VerificationResult} from "../../core/VerificationResult";
-import {JwtW3cPresentation} from "./JwtW3cPresentation";
+import {JoseW3cPresentation} from "./JoseW3cPresentation";
 import {ICryptoCredentialVerifier, ICryptoPresentationVerifier} from "../../core/ISigner";
 import {CredentialVerificationFailureReason} from "../../core/CredentialVerificationFailureReason";
 
-export class JwtW3cVerifier implements ICredentialVerifier<JwtW3cCredential, JwtW3cPresentation> {
+export class JoseW3cVerifier implements ICredentialVerifier<JoseW3cCredential, JoseW3cPresentation> {
   async verifyPresentation(
-      holderVerifier: ICryptoPresentationVerifier<JwtW3cPresentation>,
-      issuerVerifier: ICryptoPresentationVerifier<JwtW3cPresentation>,
-      presentation: JwtW3cPresentation
+      holderVerifier: ICryptoPresentationVerifier<JoseW3cPresentation>,
+      issuerVerifier: ICryptoPresentationVerifier<JoseW3cPresentation>,
+      presentation: JoseW3cPresentation
   ): Promise<VerificationResult> {
     if (presentation.getFormat() !== "jwt_vc_json") {
       return { valid: false, reason: CredentialVerificationFailureReason.UNSUPPORTED_FORMAT };
@@ -40,7 +40,7 @@ export class JwtW3cVerifier implements ICredentialVerifier<JwtW3cCredential, Jwt
   }
 
   async verifyCredential(
-      verifier: ICryptoCredentialVerifier<JwtW3cCredential>,
+      verifier: ICryptoCredentialVerifier<JoseW3cCredential>,
       credential: ICredential
   ): Promise<VerificationResult> {
     if (credential.getFormat() !== "jwt_vc_json") {
@@ -49,10 +49,10 @@ export class JwtW3cVerifier implements ICredentialVerifier<JwtW3cCredential, Jwt
 
 
 
-    const cred = credential as JwtW3cCredential;
+    const cred = credential as JoseW3cCredential;
     const now = new Date();
 
-    const issuedAt = cred.getIssuedAt();
+    const issuedAt = cred.getValidFrom();
     const validUntil = cred.getValidUntil();
 
     if (validUntil && now > validUntil) {

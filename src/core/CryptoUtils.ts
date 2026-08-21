@@ -1,9 +1,10 @@
 import {ICredential} from "./ICredential";
 import {decodeJwk} from "../credential/did/DidJwkResolver";
-import {CarmentisCryptoW3cJwt, ICryptoSigner, ICryptoVerifier, JwkCryptoW3cJwtCredential} from "./ISigner";
 import {CryptoEncoderFactory} from "@cmts-dev/carmentis-sdk-core";
 import {IPresentation} from "./IPresentation";
 import {ICredentialVerifier} from "./ICredentialVerifier";
+import {CarmentisCryptoW3cJwt} from "./crypto/jwt-w3c/CarmentisCryptoW3cJwt";
+import {JwkCryptoW3cJwtCredential} from "./crypto/jwt-w3c/JwkCryptoW3cJwtCredential";
 
 export class CryptoUtils {
     static async createVerifierToVerifyCredential(credential: ICredential): Promise<ICryptoVerifier<ICredential>> {
@@ -42,7 +43,7 @@ export class CryptoUtils {
     }
 
     static async createVerifierToVerifyPresentationSubjectSignature(presentation: IPresentation) {
-        const issuer = presentation.getSubjectIdentity();
+        const issuer = presentation.getHolderIdentity();
         const format = presentation.getFormat();
         if (format === 'jwt_vc_json') {
             if (issuer.startsWith('did:jwk')) {

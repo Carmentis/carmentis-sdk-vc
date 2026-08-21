@@ -1,40 +1,37 @@
-
-import { JwtW3cPresentationPayload } from "./types/JwtW3cPresentationPayload";
-import { W3cVerifiablePresentation } from "./types/W3cVerifiablePresentation";
+import { W3cVerifiablePresentation } from "../../core/types/w3c/W3cVerifiablePresentation";
 import {IPresentation} from "../../core/IPresentation";
 import {Claim} from "../../core/Claim";
 import {ClaimFilter} from "../../core/ClaimFilter";
-import {JwtW3cCredential} from "./JwtW3cCredential";
+import {JoseW3cCredential} from "./JoseW3cCredential";
+import {match, P} from "ts-pattern";
+import {EnvelopedJoseCredential} from "./jwt-w3c/EnvelopedJoseCredential";
 
-export class JwtW3cPresentation implements IPresentation {
+export class JoseW3cPresentation implements IPresentation {
   private readonly raw: string;
-  private readonly payload: JwtW3cPresentationPayload;
-  private credentials?: JwtW3cCredential[];
+  private readonly vp: W3cVerifiablePresentation;
+  private credentials?: JoseW3cCredential[];
 
-  static fromCompactJwt(jwt: string): JwtW3cPresentation {
+  static fromCompactJwt(jwt: string): JoseW3cPresentation {
     const parts = jwt.split(".");
     if (parts.length !== 3) {
       throw new Error("Invalid JWT format: expected 3 parts");
     }
 
-    const payload = JwtW3cPresentation.decodePayload(parts[1]);
-    if (!payload.vp) {
-      throw new Error("Invalid W3C JWT: missing 'vp' claim");
-    }
+    const payload = JoseW3cPresentation.decodePayload(parts[1]);
 
-    return new JwtW3cPresentation(jwt, payload);
+    return new JoseW3cPresentation(jwt, payload);
   }
-  private static decodePayload(encoded: string): JwtW3cPresentationPayload {
+  private static decodePayload(encoded: string): W3cVerifiablePresentation {
     const json = Buffer.from(encoded, "base64url").toString("utf-8");
     return JSON.parse(json);
   }
 
   private constructor(
       raw: string,
-      payload: JwtW3cPresentationPayload
+      payload: W3cVerifiablePresentation
   ) {
     this.raw = raw;
-    this.payload = payload;
+    this.vp = payload;
   }
 
   /**
@@ -45,16 +42,11 @@ export class JwtW3cPresentation implements IPresentation {
    * object cannot be read here and is rejected rather than silently
    * dropped from `getClaims()`.
    */
-  getCredentials(): JwtW3cCredential[] {
+  getCredentials(): JoseW3cCredential[] {
     if (!this.credentials) {
-      const embedded = this.payload.vp.verifiableCredential || [];
+      const embedded = this.vp.verifiableCredential || [];
       this.credentials = embedded.map((vc) => {
-        if (typeof vc !== "string") {
-          throw new Error(
-            "Unsupported embedded credential: expected a compact JWT"
-          );
-        }
-        return JwtW3cCredential.fromCompactJwt(vc);
+        return EnvelopedJoseCredential.decodeUriToJwtCredential(vc.id);
       });
     }
     return this.credentials;
@@ -62,19 +54,14 @@ export class JwtW3cPresentation implements IPresentation {
 
   /** The holder, who signs the presentation. */
   getHolderIdentity(): string {
-    return this.payload.iss;
+    return match(this.vp.holder)
+        .with(P.string, (holder) => holder)
+        .with(P.record('id'), (holder) => holder.id)
+        .otherwise(() => {
+          throw new Error("No holder provided")
+        });
   }
 
-  /**
-   * A VP is self-issued: the holder signing it is also what it is
-   * about, so this is the same identity as the presentation issuer.
-   */
-  getAudienceIdentity(): string {
-    if (!this.payload.aud) {
-      throw new Error("No audience identity found in JWT payload");
-    }
-    return this.payload.aud as string;
-  }
 
   /**
    * The issuer of the presented credential(s), not of the presentation
@@ -101,7 +88,7 @@ export class JwtW3cPresentation implements IPresentation {
   }
 
   private singleCredentialIdentity(
-    read: (cred: JwtW3cCredential) => string,
+    read: (cred: JoseW3cCredential) => string,
     label: string
   ): string {
     const identities = Array.from(new Set(this.getCredentials().map(read)));
@@ -140,17 +127,13 @@ export class JwtW3cPresentation implements IPresentation {
 
   /** When the presentation was created, not when a credential was issued. */
   getPresentationIssuedAt(): Date | undefined {
-    if (this.payload.iat) {
-      return new Date(this.payload.iat * 1000);
-    }
+    // no issued at field is defined in the W3C presentation spec
     return undefined;
   }
 
 
   getPresentationValidUntil(): Date | undefined {
-    if (this.payload.exp) {
-      return new Date(this.payload.exp * 1000);
-    }
+    // no expiration field is defined in the W3C presentation spec
     return undefined;
   }
 
@@ -162,7 +145,7 @@ export class JwtW3cPresentation implements IPresentation {
    * Undefined when no embedded credential carries an issuance date.
    */
   getCredentialIssuedAt(): Date | undefined {
-    const dates = this.credentialDates((cred) => cred.getIssuedAt());
+    const dates = this.credentialDates((cred) => cred.getValidFrom());
     return dates.length ? new Date(Math.max(...dates)) : undefined;
   }
 
@@ -179,7 +162,7 @@ export class JwtW3cPresentation implements IPresentation {
   }
 
   private credentialDates(
-    read: (cred: JwtW3cCredential) => Date | undefined
+    read: (cred: JoseW3cCredential) => Date | undefined
   ): number[] {
     return this.getCredentials()
       .map(read)
@@ -192,18 +175,22 @@ export class JwtW3cPresentation implements IPresentation {
   }
 
 
-  getNonce(): string {
-    if (!this.payload.nonce)
-      throw new Error("Nonce not found");
-    return this.payload.nonce;
+  getNonce(): string | undefined {
+    const proofs = this.vp.proof;
+    if (!proofs) return undefined;
+    if (Array.isArray(proofs)) {
+      const proof = proofs[0];
+      const challence = proof.challenge
+      if (challence) return challence;
+    } else if (!Array.isArray(proofs)){
+      const challence = proofs.challenge
+      if (challence) return challence;
+    }
+    return undefined
   }
 
   getAudience(): string[] {
-    if (!this.payload.aud)
-      return []
-    if (typeof this.payload.aud === "string")
-      return [this.payload.aud];
-    return this.payload.aud;
+    return []
   }
 
   getFormat() {

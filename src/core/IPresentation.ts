@@ -11,7 +11,7 @@ import {ClaimFilter} from "./ClaimFilter";
  * W3C it's a VP with its own proof — none of which is "a credential".
  */
 export interface IPresentation  {
-  getNonce(): string;
+  getNonce(): string | undefined;
   getAudience(): string[];
   /**
    * The credential's own format. Needed to route a heterogeneous
@@ -23,7 +23,6 @@ export interface IPresentation  {
 
   getHolderIdentity(): string;
   getCredentialIssuerIdentity(): string;
-  getAudienceIdentity(): string;
   getCredentialSubjectIdentity(): string;
 
   getClaims(filter?: ClaimFilter): Claim[];

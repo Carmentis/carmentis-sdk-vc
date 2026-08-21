@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { W3cJwtCredential } from "../../../src/old/formats/w3c-jwt/W3cJwtCredential";
-import { SdJwtCredential } from "../../../src/old/formats/sd-jwt-w3c/SdJwtCredential";
+import { SdJwtCredential } from "../../../src/old/formats/sd-jose-w3c/SdJwtCredential";
 import { MDocCredential } from "../../../src/old/formats/mdoc/MDocCredential";
 import { CredentialFormat } from "../../../src/old/core/CredentialFormat";
 

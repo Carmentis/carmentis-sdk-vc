@@ -5,7 +5,7 @@ import {ICryptoCredentialSigner} from "./ISigner";
 export interface ICredentialIssuerOptions {
   issuanceDate?: Date;
   expirationDate?: Date;
-  credentialSubjectId?: string;
+  credentialSubjectId: string;
 }
 
 export interface ICredentialIssuer<

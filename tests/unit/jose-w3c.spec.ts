@@ -1,18 +1,16 @@
 import { describe, it, expect } from "vitest";
 import {CredentialFormat} from "../../src/core/CredentialFormat";
-import {JwtW3cIssuer} from "../../src/credential/jwt-w3c/JwtW3cIssuer";
-import {JwtW3cCredential} from "../../src/credential/jwt-w3c/JwtW3cCredential";
+import {JoseW3cIssuer} from "../../src/credential/jose-w3c/JoseW3cIssuer";
+import {JoseW3cCredential} from "../../src/credential/jose-w3c/JoseW3cCredential";
 import {Claim} from "../../src/core/Claim";
-import {JwtW3cVerifier} from "../../src/credential/jwt-w3c/JwtW3cVerifier";
+import {JoseW3cVerifier} from "../../src/credential/jose-w3c/JoseW3cVerifier";
 import {Secp256k1PrivateSignatureKey} from "@cmts-dev/carmentis-sdk-core";
-import {
-  CarmentisCryptoW3cJwt,
-  JwkCryptoW3cJwtCredential
-} from "../../src/core/ISigner";
-import {JwtW3cPresenter} from "../../src/credential/jwt-w3c/JwtW3cPresenter";
+import {JwtW3cPresenter} from "../../src/credential/jose-w3c/JwtW3cPresenter";
 import {
   CredentialVerificationFailureReason
 } from "../../src/core/CredentialVerificationFailureReason";
+import {CarmentisCryptoW3cJwt} from "../../src/core/crypto/jwt-w3c/CarmentisCryptoW3cJwt";
+import {JwkCryptoW3cJwtCredential} from "../../src/core/crypto/jwt-w3c/JwkCryptoW3cJwtCredential";
 
 describe("JwtW3cIssuer", () => {
 
@@ -52,7 +50,7 @@ describe("JwtW3cIssuer", () => {
         type: "VerifiableCredential",
       };
 
-      const issuer = new JwtW3cIssuer();
+      const issuer = new JoseW3cIssuer();
       const credential = await issuer.issue(cryptoSigner, claims, options);
 
       expect(credential).toBeDefined();
@@ -61,7 +59,7 @@ describe("JwtW3cIssuer", () => {
       expect(credential.getSubjectIdentity()).toBe(options.credentialSubjectId);
       expect(credential.serialize().startsWith("e")).toBe(true);
 
-      const verifier = new JwtW3cVerifier();
+      const verifier = new JoseW3cVerifier();
       const verified = await verifier.verifyCredential(cryptoVerifier, credential);
       expect(verified.valid).toBe(true);
     }
@@ -96,6 +94,7 @@ describe("JwtW3cIssuer", () => {
     ];
 
     const options = {
+      context: ['https://www.w3.org/ns/credentials/v2'],
       issuanceDate: new Date(),
       expirationDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
       credentialSubjectId: await carmentisSigner.getIdentity(),
@@ -103,8 +102,9 @@ describe("JwtW3cIssuer", () => {
     };
 
     // emit the credential
-    const issuer = new JwtW3cIssuer();
+    const issuer = new JoseW3cIssuer();
     const credential = await issuer.issue(jwkSigner, claims, options);
+    console.log(credential.serialize())
     expect(credential).toBeDefined();
     expect(credential.getFormat()).toBe("jwt_vc_json");
     expect(credential.getIssuerIdentity()).toBe(await jwkSigner.getIdentity());
@@ -112,7 +112,7 @@ describe("JwtW3cIssuer", () => {
     expect(credential.serialize().startsWith("e")).toBe(true);
 
     // verify the credential
-    const verifier = new JwtW3cVerifier();
+    const verifier = new JoseW3cVerifier();
     const verified = await verifier.verifyCredential(jwkSigner, credential);
     expect(verified.valid).toBe(true);
 
@@ -131,7 +131,6 @@ describe("JwtW3cIssuer", () => {
         });
     expect(presentation.getCredentials().length).toBe(1)
     expect(presentation.getNonce()).toBe(nonce)
-    expect(presentation.getAudienceIdentity()).toBe(audience)
     expect(presentation.getHolderIdentity()).toBe(await holderCrypto.getIdentity())
     console.log(presentation.serialize());
 

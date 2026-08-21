@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { SdJwtIssuer } from "../../../src/old/formats/sd-jwt-w3c/SdJwtIssuer";
-import { SdJwtVerifier } from "../../../src/old/formats/sd-jwt-w3c/SdJwtVerifier";
-import { SdJwtHolder } from "../../../src/old/formats/sd-jwt-w3c/SdJwtHolder";
+import { SdJwtIssuer } from "../../../src/old/formats/sd-jose-w3c/SdJwtIssuer";
+import { SdJwtVerifier } from "../../../src/old/formats/sd-jose-w3c/SdJwtVerifier";
+import { SdJwtHolder } from "../../../src/old/formats/sd-jose-w3c/SdJwtHolder";
 import { CredentialFormat } from "../../../src/old/core/CredentialFormat";
 import { SimpleSigner } from "../../../src/old/crypto/SimpleSigner";
 
