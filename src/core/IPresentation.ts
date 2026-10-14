@@ -10,8 +10,8 @@ import {ClaimFilter} from "./ClaimFilter";
  * is a COSE-signed `DeviceResponse` over the `SessionTranscript`; for
  * W3C it's a VP with its own proof — none of which is "a credential".
  */
-export interface IPresentation  {
-  getNonce(): string | undefined;
+export interface IPresentation<TClaims>  {
+  getNonce(): Promise<string | undefined>;
   getAudience(): string[];
   /**
    * The credential's own format. Needed to route a heterogeneous
@@ -25,7 +25,7 @@ export interface IPresentation  {
   getCredentialIssuerIdentity(): string;
   getCredentialSubjectIdentity(): string;
 
-  getClaims(filter?: ClaimFilter): Claim[];
+  getClaims(): Promise<TClaims>
 
   /** Undefined when the format/issuance does not carry an issuance timestamp. */
   getCredentialIssuedAt(): Date | undefined;

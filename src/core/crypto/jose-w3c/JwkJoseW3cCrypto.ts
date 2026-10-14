@@ -1,28 +1,40 @@
 import {JoseW3cCredential} from "../../../credential/jose-w3c/JoseW3cCredential";
 import {JoseW3cPresentation} from "../../../credential/jose-w3c/JoseW3cPresentation";
-import {JwtW3cCredentialPayload} from "../../types/w3c/jose/JwtW3cCredentialPayload";
-import {JwtW3cPresentationPayload} from "../../types/w3c/jose/JwtW3cPresentationPayload";
 import {base64url, CompactSign, JWK, jwtVerify, SignJWT} from "jose";
 import {
-    ICryptoCredentialSigner,
-    ICryptoCredentialVerifier,
-    ICryptoPresentationSigner,
-    ICryptoPresentationVerifier
+     IIdentity
 } from "../../ISigner";
 import {W3cVerifiableCredential} from "../../types/w3c/W3cVerifiableCredential";
+import {
+    IW3cCredentialSigner,
+    IW3cCredentialVerifier,
+    IW3cPresentationSigner,
+    IW3cPresentationVerifier
+} from "../../types/w3c/W3cJoseCrypto";
 
-export class JwkCryptoW3cJwtCredential
-    implements ICryptoCredentialVerifier<JoseW3cCredential>,
-        ICryptoPresentationVerifier<JoseW3cPresentation>,
-        ICryptoCredentialSigner<W3cVerifiableCredential, JoseW3cCredential>,
-        ICryptoPresentationSigner<JwtW3cPresentationPayload, JoseW3cPresentation> {
-    static fromPrivateAndPublicJwk(privateJwk: JWK, publicJwk: JWK): JwkCryptoW3cJwtCredential {
-        return new JwkCryptoW3cJwtCredential(privateJwk, publicJwk)
+
+
+
+export class JwkJoseW3cCrypto
+    implements
+        IIdentity,
+        IW3cCredentialSigner,
+        IW3cCredentialVerifier,
+        IW3cPresentationSigner,
+        IW3cPresentationVerifier
+{
+
+    static fromPublicJwk(publicJwk: JWK): JwkJoseW3cCrypto {
+        return new JwkJoseW3cCrypto(undefined, publicJwk)
+    }
+
+    static fromPrivateAndPublicJwk(privateJwk: JWK, publicJwk: JWK): JwkJoseW3cCrypto {
+        return new JwkJoseW3cCrypto(privateJwk, publicJwk)
     }
 
 
     private constructor(
-        private readonly privateJwk: JWK,
+        private readonly privateJwk: JWK | undefined,
         private readonly publicJwk: JWK
     ) {
     }
@@ -32,6 +44,9 @@ export class JwkCryptoW3cJwtCredential
     }
 
     async signCredential(payload: W3cVerifiableCredential): Promise<JoseW3cCredential> {
+        if (!this.privateJwk) {
+            throw new Error('Private JWK not specified')
+        }
         if (!this.privateJwk.alg) {
             throw new Error('JWK algorithm not specified')
         }
@@ -41,11 +56,11 @@ export class JwkCryptoW3cJwtCredential
         return JoseW3cCredential.fromCompactJwt(jwt)
     }
 
-    async signPresentation(presentation: JwtW3cPresentationPayload): Promise<JoseW3cPresentation> {
+    async signPresentation(presentation: any): Promise<JoseW3cPresentation> {
         throw new Error('Method not implemented.')
     }
 
-    async verifyCredentialIssuerEmission(credential: JoseW3cCredential): Promise<boolean> {
+    async verifyCredentialIssuerSignature(credential: JoseW3cCredential): Promise<boolean> {
         return this.verifyJwt(credential.serialize())
     }
 

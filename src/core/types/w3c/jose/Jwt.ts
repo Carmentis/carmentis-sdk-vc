@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import {Extensible} from "@sd-jwt/core";
 export const JwtSchema = v.looseObject({
     iss: v.string(),
     sub: v.optional(v.string()),

@@ -12,6 +12,15 @@
 }*/
 import * as v from 'valibot';
 
+export const W3cCredentialSubjectSchema = v.union([
+      v.looseObject({
+        id: v.string(),
+      }),
+      v.array(v.looseObject({
+        id: v.string(),
+      })),
+    ]);
+export type W3cCredentialSubject = v.InferOutput<typeof W3cCredentialSubjectSchema>;
 export const  W3cVerifiableCredentialSchema = v.looseObject({
   '@context': v.union([
     v.string(),
@@ -47,14 +56,7 @@ export const  W3cVerifiableCredentialSchema = v.looseObject({
     }),
   ]),
 
-  credentialSubject:  v.union([
-    v.looseObject({
-      id: v.string(),
-    }),
-    v.array(v.looseObject({
-      id: v.string(),
-    })),
-  ]),
+  credentialSubject: W3cCredentialSubjectSchema,
 
   validFrom: v.optional(v.string()),
   validUntil: v.optional(v.string()),

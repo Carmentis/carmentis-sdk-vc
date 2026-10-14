@@ -12,9 +12,9 @@ export interface IPresentationVerifierOptions {
     issuerTrustVerificationStrategy?: IssuerTrustVerificationStrategy,
 }
 
-export interface IPresentationVerifier {
+export interface IPresentationVerifier<TPresentation extends IPresentation<any>, TOptions = unknown> {
     verifyPresentation(
-        presentation: IPresentation,
-        options: IssuerTrustVerificationStrategy,
+        presentation: TPresentation,
+        options?:  TOptions,
     ): Promise<VerificationResult>;
 }

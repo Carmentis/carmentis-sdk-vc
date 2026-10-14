@@ -1,4 +1,4 @@
-import {JoseW3cCredential} from "../JoseW3cCredential";
+import {JoseW3cCredential} from "./JoseW3cCredential";
 
 export class EnvelopedJoseCredential {
     static JWT_PREFIX = "data:application/vc+jwt,"

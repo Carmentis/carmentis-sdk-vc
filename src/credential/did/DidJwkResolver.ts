@@ -1,4 +1,5 @@
 // did-jwk-resolver.ts
+import { base64url } from 'jose'
 import type {
 	DIDDocument,
 	DIDResolutionResult,
@@ -17,12 +18,9 @@ export function decodeJwk(identifier: string): Record<string, any> {
 	// mais on sécurise au cas où)
 	const raw = identifier.split('#')[0]
 
-	const base64 = raw.replace(/-/g, '+').replace(/_/g, '/')
-	const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4)
-
 	let jsonStr: string
 	try {
-		jsonStr = Buffer.from(padded, 'base64').toString('utf-8')
+		jsonStr = new TextDecoder().decode(base64url.decode(raw))
 	} catch {
 		throw new Error('invalidDid: impossible de décoder le base64url')
 	}

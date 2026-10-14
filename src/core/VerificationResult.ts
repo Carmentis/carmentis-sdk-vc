@@ -4,6 +4,5 @@ export type VerificationResult =
   | { valid: true }
   | {
       valid: false;
-      reason: CredentialVerificationFailureReason;
-      detail?: string;
+      reasons: CredentialVerificationFailureReason[]
     };

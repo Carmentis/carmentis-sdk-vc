@@ -1,29 +1,34 @@
 import {JoseW3cCredential} from "../../../credential/jose-w3c/JoseW3cCredential";
 import {JoseW3cPresentation} from "../../../credential/jose-w3c/JoseW3cPresentation";
-import {JwtW3cCredentialPayload} from "../../types/w3c/jose/JwtW3cCredentialPayload";
-import {JwtW3cPresentationPayload} from "../../types/w3c/jose/JwtW3cPresentationPayload";
 import {CryptoEncoderFactory, PrivateSignatureKey, PublicSignatureKey} from "@cmts-dev/carmentis-sdk-core";
 import {base64url} from "jose";
 import {
-    ICryptoCredentialSigner,
-    ICryptoCredentialVerifier,
-    ICryptoPresentationSigner,
-    ICryptoPresentationVerifier
+    IIdentity
 } from "../../ISigner";
 import {W3cVerifiableCredential} from "../../types/w3c/W3cVerifiableCredential";
+import {
+    IW3cCredentialSigner,
+    IW3cCredentialVerifier,
+    IW3cPresentationSigner,
+    IW3cPresentationVerifier
+} from "../../types/w3c/W3cJoseCrypto";
 
-export class CarmentisCryptoW3cJwt
-    implements ICryptoCredentialVerifier<JoseW3cCredential>,
-        ICryptoPresentationVerifier<JoseW3cPresentation>,
-        ICryptoCredentialSigner<W3cVerifiableCredential, JoseW3cCredential>,
-        ICryptoPresentationSigner<JwtW3cPresentationPayload, JoseW3cPresentation> {
+export class CarmentisJoseW3cCrypto
+    implements
+        IIdentity,
+        IW3cCredentialSigner,
+        IW3cCredentialVerifier,
+        IW3cPresentationSigner,
+        IW3cPresentationVerifier
 
-    static async fromPrivateSignatureKey(sk: PrivateSignatureKey): Promise<CarmentisCryptoW3cJwt> {
-        return new CarmentisCryptoW3cJwt(sk, await sk.getPublicKey())
+{
+
+    static async fromPrivateSignatureKey(sk: PrivateSignatureKey): Promise<CarmentisJoseW3cCrypto> {
+        return new CarmentisJoseW3cCrypto(sk, await sk.getPublicKey())
     }
 
-    static async fromPublicSignatureKey(pk: PublicSignatureKey): Promise<CarmentisCryptoW3cJwt> {
-        return new CarmentisCryptoW3cJwt(undefined, pk)
+    static async fromPublicSignatureKey(pk: PublicSignatureKey): Promise<CarmentisJoseW3cCrypto> {
+        return new CarmentisJoseW3cCrypto(undefined, pk)
     }
 
     private constructor(
@@ -45,13 +50,13 @@ export class CarmentisCryptoW3cJwt
         )
     }
 
-    async signPresentation(payload: JwtW3cPresentationPayload): Promise<JoseW3cPresentation> {
+    async signPresentation(payload: any): Promise<JoseW3cPresentation> {
         return JoseW3cPresentation.fromCompactJwt(
             await this.createSignedJwt(payload)
         )
     }
 
-    async verifyCredentialIssuerEmission(credential: JoseW3cCredential): Promise<boolean> {
+    async verifyCredentialIssuerSignature(credential: JoseW3cCredential): Promise<boolean> {
         const jwt = credential.serialize();
         return this.verifyJwt(jwt)
     }

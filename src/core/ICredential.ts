@@ -2,7 +2,7 @@ import { Claim } from "./Claim";
 import { ClaimFilter } from "./ClaimFilter";
 import { CredentialFormat } from "./CredentialFormat";
 
-export interface ICredential {
+export interface ICredential<TClaims = unknown> {
   /**
    * The credential's own format. Needed to route a heterogeneous
    * array of credentials (JWT-VC + SD-JWT + mDoc mixed, as held by
@@ -14,7 +14,7 @@ export interface ICredential {
   getSubjectIdentity(): string;
   getIssuerIdentity(): string;
 
-  getClaims(filter?: ClaimFilter): Claim[];
+  getClaims(): Promise<TClaims>;
 
   /** Undefined when the format/issuance does not carry an issuance timestamp. */
   getValidFrom(): Date | undefined;

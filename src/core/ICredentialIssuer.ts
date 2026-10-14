@@ -2,20 +2,17 @@ import { Claim } from "./Claim";
 import { ICredential } from "./ICredential";
 import {ICryptoCredentialSigner} from "./ISigner";
 
-export interface ICredentialIssuerOptions {
+export interface ICredentialIssuerOptions<TClaims extends Record<string, unknown> = Record<string, unknown>> {
   issuanceDate?: Date;
   expirationDate?: Date;
   credentialSubjectId: string;
+  claims: TClaims
 }
 
 export interface ICredentialIssuer<
-    TPayload,
-    TCredential extends ICredential,
     TCredentialIssueOptions extends ICredentialIssuerOptions = ICredentialIssuerOptions
 > {
-  issue(
-      signer: ICryptoCredentialSigner<TPayload, TCredential>,
-      claims: Claim[],
+  issueCredential(
       options: TCredentialIssueOptions
   ): Promise<ICredential>;
 }

@@ -9,8 +9,7 @@ import {ICryptoPresentationSigner} from "./ISigner";
  */
 export interface ICredentialPresenter<
     TCredential extends ICredential,
-    TPresentationPayload,
-    TPresentation extends IPresentation,
+    TPresentation extends IPresentation<any>,
     TCredentialPresenterOptions extends IPresentationRequest = IPresentationRequest
 > {
 
@@ -21,7 +20,6 @@ export interface ICredentialPresenter<
      * @param options
      */
     issuePresentation(
-        signer: ICryptoPresentationSigner<TPresentationPayload, TPresentation>,
         credential: TCredential,
         options : TCredentialPresenterOptions
     ): Promise<TPresentation>;

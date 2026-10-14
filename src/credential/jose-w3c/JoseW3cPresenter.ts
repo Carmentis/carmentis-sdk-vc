@@ -4,41 +4,32 @@ import {W3cEnvelopedVerifiableCredential, W3cVerifiablePresentation} from "../..
 import {ICredential} from "../../core/ICredential";
 import {IPresentationRequest} from "../../core/IPresentationRequest";
 import {ICredentialPresenter} from "../../core/ICredentialPresenter";
-import {ICryptoPresentationSigner} from "../../core/ISigner";
-import * as crypto from "node:crypto";
-import {EnvelopedJoseCredential} from "./jwt-w3c/EnvelopedJoseCredential";
+import {EnvelopedJoseCredential} from "./EnvelopedJoseCredential";
+import {IIdentity} from "../../core/ISigner";
+import {IW3cPresentationSigner} from "../../core/types/w3c/W3cJoseCrypto";
 
 export interface JoseW3cPresentationOptions extends IPresentationRequest {
+  holder: IIdentity & IW3cPresentationSigner,
   presentationId?: string;
   context?: string | string[]
 }
-export class JwtW3cPresenter implements ICredentialPresenter<JoseW3cCredential, W3cVerifiablePresentation, JoseW3cPresentation, JoseW3cPresentationOptions> {
+export class JoseW3cPresenter
+    implements
+        ICredentialPresenter<JoseW3cCredential, JoseW3cPresentation, JoseW3cPresentationOptions> {
   async issuePresentation(
-    signer: ICryptoPresentationSigner<W3cVerifiablePresentation, JoseW3cPresentation>,
     credential: ICredential,
     options: JoseW3cPresentationOptions
   ): Promise<JoseW3cPresentation> {
     if (credential.getFormat() !== "jwt_vc_json") {
       throw new Error("Credential format not supported");
     }
-
+    const signer = options.holder
     const holder = await signer.getIdentity();
-    const id = `urn:uuid:${crypto.randomUUID()}`;
+    const id = `urn:uuid:${globalThis.crypto.randomUUID()}`;
     const cred = credential as JoseW3cCredential;
 
 
     const now = Math.floor(Date.now() / 1000);
-    /*
-    const payload: JwtW3cPresentationPayload = {
-      iss: issuer,
-      aud: options.audience,
-      vp,
-      iat: now,
-      jti,
-      nonce: options.nonce,
-    };
-
-     */
 
     const envelopedVerifiableCredential: W3cEnvelopedVerifiableCredential = {
       "@context": "https://www.w3.org/ns/credentials/v2",

@@ -3,29 +3,24 @@ import { JoseW3cCredential } from "./JoseW3cCredential";
 import { JoseW3cCredentialIssueOptions } from "../../core/types/w3c/jose/JoseW3cCredentialIssueOptions";
 import { W3cVerifiableCredential } from "../../core/types/w3c/W3cVerifiableCredential";
 import {ICredentialIssuer} from "../../core/ICredentialIssuer";
-import {Claim} from "../../core/Claim";
-import {ICredential} from "../../core/ICredential";
-import {ICryptoCredentialSigner} from "../../core/ISigner";
 import {setClaimAtPath} from "../../core/ClaimTree";
 
-export class JoseW3cIssuer implements ICredentialIssuer<W3cVerifiableCredential, JoseW3cCredential, JoseW3cCredentialIssueOptions> {
+export class JoseW3cIssuer implements ICredentialIssuer<JoseW3cCredentialIssueOptions> {
 
 
-  async issue(
-      signer: ICryptoCredentialSigner<W3cVerifiableCredential, JoseW3cCredential>,
-      claims: Claim[],
+  async issueCredential(
       options: JoseW3cCredentialIssueOptions
-  ): Promise<ICredential> {
+  ): Promise<JoseW3cCredential> {
 
     const credentialSubject: Record<string, unknown> = {};
-    for (const claim of claims) {
-      setClaimAtPath(credentialSubject, claim.path, claim.claim);
+    for (const [entry, claim] of Object.entries(options.claims)) {
+      setClaimAtPath(credentialSubject, entry, claim);
     }
 
     const now = new Date();
     const validFrom = (options.issuanceDate ?? now).toISOString();
     const validUntil = options.expirationDate?.toISOString();
-
+    const signer = options.issuer;
     const issuer = await signer.getIdentity();
     const vc: W3cVerifiableCredential = {
       "@context": options.context || [
@@ -43,25 +38,8 @@ export class JoseW3cIssuer implements ICredentialIssuer<W3cVerifiableCredential,
       ...(options.credentialStatus && { credentialStatus: options.credentialStatus }),
     };
 
-
-    /*
-    const payload: JwtW3cCredentialPayload = {
-      iss: issuer,
-      vc,
-      iat: now,
-      ...(options.issuanceDate && {
-        iat: Math.floor(options.issuanceDate.getTime() / 1000),
-      }),
-      ...(options.expirationDate && {
-        exp: Math.floor(options.expirationDate.getTime() / 1000),
-      }),
-      ...(options.credentialSubjectId && {
-        sub: options.credentialSubjectId,
-      }),
-    };
-
-     */
-
-    return await signer.signCredential(vc)
+    return await signer.signCredential(vc, {
+      issuer: options.issuer
+    })
   }
 }

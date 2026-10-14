@@ -3,12 +3,14 @@ import {IPresentation} from "../../core/IPresentation";
 import {Claim} from "../../core/Claim";
 import {ClaimFilter} from "../../core/ClaimFilter";
 import {JoseW3cCredential} from "./JoseW3cCredential";
+import {base64url} from "jose";
 import {match, P} from "ts-pattern";
-import {EnvelopedJoseCredential} from "./jwt-w3c/EnvelopedJoseCredential";
+import {EnvelopedJoseCredential} from "./EnvelopedJoseCredential";
+import {AbstractW3cPresentation} from "../AbstractW3cPresentation";
+import {W3cVerifiableCredential} from "../../core/types/w3c/W3cVerifiableCredential";
 
-export class JoseW3cPresentation implements IPresentation {
+export class JoseW3cPresentation<TClaims = unknown> extends AbstractW3cPresentation<TClaims> {
   private readonly raw: string;
-  private readonly vp: W3cVerifiablePresentation;
   private credentials?: JoseW3cCredential[];
 
   static fromCompactJwt(jwt: string): JoseW3cPresentation {
@@ -22,7 +24,7 @@ export class JoseW3cPresentation implements IPresentation {
     return new JoseW3cPresentation(jwt, payload);
   }
   private static decodePayload(encoded: string): W3cVerifiablePresentation {
-    const json = Buffer.from(encoded, "base64url").toString("utf-8");
+    const json = new TextDecoder().decode(base64url.decode(encoded));
     return JSON.parse(json);
   }
 
@@ -30,8 +32,8 @@ export class JoseW3cPresentation implements IPresentation {
       raw: string,
       payload: W3cVerifiablePresentation
   ) {
+    super(payload);
     this.raw = raw;
-    this.vp = payload;
   }
 
   /**
@@ -52,15 +54,7 @@ export class JoseW3cPresentation implements IPresentation {
     return this.credentials;
   }
 
-  /** The holder, who signs the presentation. */
-  getHolderIdentity(): string {
-    return match(this.vp.holder)
-        .with(P.string, (holder) => holder)
-        .with(P.record('id'), (holder) => holder.id)
-        .otherwise(() => {
-          throw new Error("No holder provided")
-        });
-  }
+
 
 
   /**
@@ -105,14 +99,10 @@ export class JoseW3cPresentation implements IPresentation {
     return identities[0];
   }
 
-  /**
-   * Claims of the embedded credentials. Paths are prefixed with
-   * `/verifiableCredential/{idx}` only when several credentials are
-   * presented, so the single-credential case (the common one) keeps
-   * the credential's own paths.
-   */
-  getClaims(filter?: ClaimFilter): Claim[] {
+  async getClaims(): Promise<TClaims> {
     const credentials = this.getCredentials();
+    return await credentials[0].getClaims() as TClaims;
+    /*
     const claims = credentials.flatMap((cred, idx) => {
       const prefix =
         credentials.length > 1 ? `/verifiableCredential/${idx}` : "";
@@ -123,19 +113,10 @@ export class JoseW3cPresentation implements IPresentation {
 
     const path = filter?.path;
     return path ? claims.filter((claim) => claim.path.startsWith(path)) : claims;
+
+     */
   }
 
-  /** When the presentation was created, not when a credential was issued. */
-  getPresentationIssuedAt(): Date | undefined {
-    // no issued at field is defined in the W3C presentation spec
-    return undefined;
-  }
-
-
-  getPresentationValidUntil(): Date | undefined {
-    // no expiration field is defined in the W3C presentation spec
-    return undefined;
-  }
 
   /**
    * Issuance of the presented credential(s). When several are
@@ -175,23 +156,6 @@ export class JoseW3cPresentation implements IPresentation {
   }
 
 
-  getNonce(): string | undefined {
-    const proofs = this.vp.proof;
-    if (!proofs) return undefined;
-    if (Array.isArray(proofs)) {
-      const proof = proofs[0];
-      const challence = proof.challenge
-      if (challence) return challence;
-    } else if (!Array.isArray(proofs)){
-      const challence = proofs.challenge
-      if (challence) return challence;
-    }
-    return undefined
-  }
-
-  getAudience(): string[] {
-    return []
-  }
 
   getFormat() {
     return "jwt_vc_json" as const;

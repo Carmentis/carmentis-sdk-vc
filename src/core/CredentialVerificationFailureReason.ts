@@ -7,4 +7,5 @@ export enum CredentialVerificationFailureReason {
     UNSUPPORTED_FORMAT = "unsupported_format",
     REVOKED = "revoked",
     MALFORMED = "malformed",
+    UNKNOWN = "unknown",
 }

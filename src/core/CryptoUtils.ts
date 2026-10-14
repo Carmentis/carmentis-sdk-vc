@@ -3,20 +3,21 @@ import {decodeJwk} from "../credential/did/DidJwkResolver";
 import {CryptoEncoderFactory} from "@cmts-dev/carmentis-sdk-core";
 import {IPresentation} from "./IPresentation";
 import {ICredentialVerifier} from "./ICredentialVerifier";
-import {CarmentisCryptoW3cJwt} from "./crypto/jwt-w3c/CarmentisCryptoW3cJwt";
-import {JwkCryptoW3cJwtCredential} from "./crypto/jwt-w3c/JwkCryptoW3cJwtCredential";
+import {CarmentisJoseW3cCrypto} from "./crypto/jose-w3c/CarmentisJoseW3cCrypto";
+import {JwkJoseW3cCrypto} from "./crypto/jose-w3c/JwkJoseW3cCrypto";
+import {ICryptoCredentialVerifier} from "./ISigner";
 
 export class CryptoUtils {
-    static async createVerifierToVerifyCredential(credential: ICredential): Promise<ICryptoVerifier<ICredential>> {
+    static async createVerifierToVerifyCredential(credential: ICredential): Promise<ICryptoCredentialVerifier<ICredential>> {
         const issuer = credential.getIssuerIdentity();
         const format = credential.getFormat();
         if (format === 'jwt_vc_json') {
             if (issuer.startsWith('did:jwk')) {
                 const jwk = decodeJwk(issuer);
-                return JwkCryptoW3cJwtCredential.fromJwk(jwk);
+                return JwkJoseW3cCrypto.fromPublicJwk(jwk);
             } else if (issuer.startsWith('cmts:')) {
                 const encoder = CryptoEncoderFactory.defaultStringSignatureEncoder();
-                return CarmentisCryptoW3cJwt.fromPublicSignatureKey(await encoder.decodePublicKey(issuer));
+                return CarmentisJoseW3cCrypto.fromPublicSignatureKey(await encoder.decodePublicKey(issuer));
             } else {
                 throw new Error(`Unsupported issuer format: ${issuer}`);
             }
@@ -32,10 +33,10 @@ export class CryptoUtils {
         if (format === 'jwt_vc_json') {
             if (issuer.startsWith('did:jwk')) {
                 const jwk = decodeJwk(issuer);
-                return JwkCryptoW3cJwtCredential.fromJwk(jwk);
+                return JwkJoseW3cCrypto.fromJwk(jwk);
             } else if (issuer.startsWith('cmts:')) {
                 const encoder = CryptoEncoderFactory.defaultStringSignatureEncoder();
-                return CarmentisCryptoW3cJwt.fromPublicSignatureKey(await encoder.decodePublicKey(issuer));
+                return CarmentisJoseW3cCrypto.fromPublicSignatureKey(await encoder.decodePublicKey(issuer));
             }
         } else {
             throw new Error('Unsupported credential format');
@@ -48,10 +49,10 @@ export class CryptoUtils {
         if (format === 'jwt_vc_json') {
             if (issuer.startsWith('did:jwk')) {
                 const jwk = decodeJwk(issuer);
-                return JwkCryptoW3cJwtCredential.fromJwk(jwk);
+                return JwkJoseW3cCrypto.fromJwk(jwk);
             } else if (issuer.startsWith('cmts:')) {
                 const encoder = CryptoEncoderFactory.defaultStringSignatureEncoder();
-                return CarmentisCryptoW3cJwt.fromPublicSignatureKey(await encoder.decodePublicKey(issuer));
+                return CarmentisJoseW3cCrypto.fromPublicSignatureKey(await encoder.decodePublicKey(issuer));
             }
         } else {
             throw new Error('Unsupported credential format');

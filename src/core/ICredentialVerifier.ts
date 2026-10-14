@@ -13,15 +13,10 @@ import {ICryptoCredentialVerifier, ICryptoPresentationVerifier} from "./ISigner"
  * Returns a discriminated result rather than a boolean so callers
  * (and tests) can distinguish *why* verification failed.
  */
-export interface ICredentialVerifier<TCredential extends ICredential, TPresentation extends IPresentation> {
+export interface ICredentialVerifier<TCredential extends ICredential, TOptions = unknown> {
   verifyCredential(
-      verifier: ICryptoCredentialVerifier<TCredential>,
-      credential: TCredential
+      credential: TCredential,
+      options?: TOptions
   ): Promise<VerificationResult>;
 
-  verifyPresentation(
-      holderVerifier: ICryptoPresentationVerifier<TPresentation>,
-      issuerVerifier: ICryptoPresentationVerifier<TPresentation>,
-      presentation: TPresentation
-  ): Promise<VerificationResult>;
 }
