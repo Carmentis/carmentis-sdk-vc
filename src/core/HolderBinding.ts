@@ -1,3 +1,4 @@
+import type {PublicSignatureKey} from "@cmts-dev/carmentis-sdk-core";
 import type {JWK} from "jose";
 import type {Signer} from "../crypto/Signer";
 
@@ -11,24 +12,10 @@ import type {Signer} from "../crypto/Signer";
 export type HolderBinding = { jwk: JWK } | { kid: string };
 
 /**
- * What an issuer receives to bind a credential to its holder: the
- * holder's signer when issuing locally (tests, self-issuance), or the
- * binding read from the OID4VCI proof of possession.
+ * What an issuer receives to bind a credential to its holder:
+ * - the holder's public key: a Carmentis `PublicSignatureKey`, e.g. a
+ *   `JwkPublicSignatureKey` built from the OID4VCI proof of possession;
+ * - the holder's signer, when issuing locally (tests, self-issuance);
+ * - a binding already extracted from the proof (`{jwk}` / `{kid}`).
  */
-export type HolderBindingInput = Signer | HolderBinding;
-
-function isSigner(value: HolderBindingInput): value is Signer {
-    return typeof (value as Signer).sign === "function";
-}
-
-/** Normalizes a holder binding input into a `HolderBinding`. */
-export async function toHolderBinding(input: HolderBindingInput): Promise<HolderBinding> {
-    if (isSigner(input)) return {jwk: await input.getPublicJwk()};
-    return input;
-}
-
-/** Identifier of the holder, when the binding names one. */
-export async function holderIdentifierOf(input: HolderBindingInput): Promise<string | undefined> {
-    if (isSigner(input)) return input.getIdentifier();
-    return "kid" in input ? input.kid : undefined;
-}
+export type HolderBindingInput = HolderBinding | Signer | PublicSignatureKey;

@@ -135,13 +135,15 @@ export class CryptoKeySignatureVerifier implements SignatureVerifier {
 }
 
 /**
- * Builds the verifier of a public JWK: WebCrypto for the standard keys
- * (P-256/384/521, Ed25519, RSA), Carmentis for secp256k1 and ML-DSA-65.
+ * Builds the verifier of a public JWK with the Carmentis
+ * `JwkPublicSignatureKey`, which supports every JOSE signature key (EC
+ * including secp256k1, OKP, RSA, AKP / ML-DSA). An RSA JWK without `alg`
+ * does not tell which RSA algorithm it is for: it is verified with
+ * WebCrypto, for the RS* and PS* algorithms.
  */
 export async function createJwkVerifier(jwk: JWK): Promise<SignatureVerifier> {
-    const carmentisKey = await jwkToCarmentisPublicKey(jwk);
-    if (carmentisKey) return new CarmentisSignatureVerifier(carmentisKey);
-    return CryptoKeySignatureVerifier.fromJwk(jwk);
+    if (jwk.kty === "RSA" && !jwk.alg) return CryptoKeySignatureVerifier.fromJwk(jwk);
+    return new CarmentisSignatureVerifier(await jwkToCarmentisPublicKey(jwk));
 }
 
 /**

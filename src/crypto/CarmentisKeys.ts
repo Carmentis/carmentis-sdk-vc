@@ -1,6 +1,6 @@
 import {
     CryptoEncoderFactory,
-    CryptoSchemeFactory,
+    JwkPublicSignatureKey,
     type PrivateSignatureKey,
     type PublicSignatureKey,
     SignatureSchemeId,
@@ -8,10 +8,10 @@ import {
 import {ed25519} from "@noble/curves/ed25519.js";
 import {secp256k1} from "@noble/curves/secp256k1.js";
 import type {JWK} from "jose";
-import {base64UrlDecode, base64UrlEncode} from "../core/encoding";
+import {base64UrlEncode} from "../core/encoding";
 import {VcError, VcErrorCode} from "../core/errors";
 import {ED25519_ALGORITHMS, JoseAlgorithm} from "./algorithms";
-import {didJwkKeyId, encodeDidJwk, isDidJwk} from "./jwk";
+import {didJwkKeyId, encodeDidJwk, isDidJwk, toPublicJwk} from "./jwk";
 import type {SignatureVerifier, Signer} from "./Signer";
 
 /** Prefix of the identities produced by the Carmentis string encoder. */
@@ -42,9 +42,33 @@ export function isCarmentisPublicKey(key: unknown): key is PublicSignatureKey {
     );
 }
 
-/** JOSE algorithm used for the signatures of a Carmentis signature scheme. */
-export function carmentisAlgorithm(schemeId: SignatureSchemeId): string {
-    switch (schemeId) {
+/**
+ * The members of the Carmentis JWK keys (`JwkPrivateSignatureKey`,
+ * `JwkPublicSignatureKey` and their KMS subclasses) the SDK relies on.
+ */
+interface JwkSchemeKey {
+    getAlgorithm(): string;
+}
+
+interface JwkSchemePublicKey extends JwkSchemeKey {
+    getPublicJwk(): JWK;
+}
+
+/**
+ * Whether a Carmentis key is a JWK key (`SignatureSchemeId.JWK`): a
+ * `JwkPrivateSignatureKey` / `JwkPublicSignatureKey`, or a KMS key,
+ * which extends them. Unlike the native Carmentis keys, these sign the
+ * message as-is, following JOSE semantics.
+ */
+function isJwkSchemeKey(key: PrivateSignatureKey | PublicSignatureKey): boolean {
+    return key.getSignatureSchemeId() === SignatureSchemeId.JWK &&
+        typeof (key as Partial<JwkSchemeKey>).getAlgorithm === "function";
+}
+
+/** JOSE algorithm of the signatures of a Carmentis key. */
+export function carmentisAlgorithm(key: PrivateSignatureKey | PublicSignatureKey): string {
+    if (isJwkSchemeKey(key)) return (key as unknown as JwkSchemeKey).getAlgorithm();
+    switch (key.getSignatureSchemeId()) {
         case SignatureSchemeId.SECP256K1:
         case SignatureSchemeId.PKMS_SECP256K1:
             return JoseAlgorithm.ES256K;
@@ -53,12 +77,18 @@ export function carmentisAlgorithm(schemeId: SignatureSchemeId): string {
         case SignatureSchemeId.ML_DSA_65:
             return JoseAlgorithm.ML_DSA_65;
         default:
-            throw new VcError(VcErrorCode.UNSUPPORTED_KEY, `Unsupported Carmentis signature scheme: ${schemeId}`);
+            throw new VcError(
+                VcErrorCode.UNSUPPORTED_KEY,
+                `Unsupported Carmentis signature scheme: ${key.getSignatureSchemeId()}`,
+            );
     }
 }
 
 /** Public JWK of a Carmentis public key. */
 export async function carmentisPublicKeyToJwk(publicKey: PublicSignatureKey): Promise<JWK> {
+    if (isJwkSchemeKey(publicKey)) {
+        return toPublicJwk((publicKey as unknown as JwkSchemePublicKey).getPublicJwk());
+    }
     const bytes = await publicKey.getPublicKeyAsBytes();
     switch (publicKey.getSignatureSchemeId()) {
         case SignatureSchemeId.SECP256K1:
@@ -84,35 +114,24 @@ export async function carmentisPublicKeyToJwk(publicKey: PublicSignatureKey): Pr
 }
 
 /**
- * Carmentis public key of a JWK, for the key types verified with the
- * Carmentis implementation (secp256k1 and ML-DSA-65). `undefined` for
- * the other key types.
+ * Imports a public JWK as a Carmentis `JwkPublicSignatureKey`, which
+ * verifies every JOSE algorithm (EC with secp256k1, OKP, RSA, AKP / ML-DSA)
+ * identically in Node.js and in browsers.
  */
-export async function jwkToCarmentisPublicKey(jwk: JWK): Promise<PublicSignatureKey | undefined> {
-    if (jwk.kty === "EC" && jwk.crv === "secp256k1" && jwk.x && jwk.y) {
-        const x = base64UrlDecode(jwk.x);
-        const y = base64UrlDecode(jwk.y);
-        if (x.length !== 32 || y.length !== 32) {
-            throw new VcError(VcErrorCode.UNSUPPORTED_KEY, "Invalid secp256k1 JWK coordinates");
-        }
-        const compressed = new Uint8Array(33);
-        compressed[0] = (y[31] & 1) === 0 ? 0x02 : 0x03;
-        compressed.set(x, 1);
-        // rejects points that are not on the curve
-        secp256k1.Point.fromBytes(compressed);
-        return CryptoSchemeFactory.createPublicSignatureKey(SignatureSchemeId.SECP256K1, compressed);
+export async function jwkToCarmentisPublicKey(jwk: JWK): Promise<PublicSignatureKey> {
+    try {
+        return await JwkPublicSignatureKey.fromJwk(toPublicJwk(jwk));
+    } catch (cause) {
+        if (cause instanceof VcError) throw cause;
+        throw new VcError(VcErrorCode.UNSUPPORTED_KEY, `Unsupported JWK: ${(cause as Error).message}`, {cause});
     }
-    const akp = jwk as JWK & { pub?: string };
-    if (akp.kty === "AKP" && akp.alg === JoseAlgorithm.ML_DSA_65 && akp.pub) {
-        return CryptoSchemeFactory.createPublicSignatureKey(SignatureSchemeId.ML_DSA_65, base64UrlDecode(akp.pub));
-    }
-    return undefined;
 }
 
 /**
- * Identifier of a Carmentis public key: the Carmentis identity
- * (`sig:secp256k1:pk:...`) when the Carmentis encoder supports the
- * scheme, a `did:jwk` otherwise.
+ * Identifier of a Carmentis public key, as given by the Carmentis
+ * encoder: `sig:secp256k1:pk:...` / `sig:mldsa65:pk:...` for the native
+ * keys, `did:jwk:...` for the JWK keys. A `did:jwk` is built when the
+ * encoder does not support the scheme (native Ed25519).
  */
 export async function carmentisIdentifier(publicKey: PublicSignatureKey): Promise<string> {
     try {
@@ -131,26 +150,33 @@ export async function decodeCarmentisIdentity(identifier: string): Promise<Publi
     }
 }
 
+/** Whether a key of algorithm `keyAlgorithm` may verify a signature of algorithm `algorithm`. */
+function isAlgorithmAccepted(keyAlgorithm: string, algorithm: string): boolean {
+    // EdDSA and Ed25519 (RFC 9864) name the same algorithm for an Ed25519 key
+    if (ED25519_ALGORITHMS.includes(keyAlgorithm)) return ED25519_ALGORITHMS.includes(algorithm);
+    return keyAlgorithm === algorithm;
+}
+
 /**
  * Verifies signatures with a Carmentis public key.
  *
- * secp256k1 and ML-DSA-65 signatures are verified by Carmentis itself
- * (its secp256k1 signatures are standard ES256K signatures). Ed25519
+ * JWK keys (and KMS keys) verify with JOSE semantics, as do the native
+ * secp256k1 keys (standard ES256K) and ML-DSA-65 keys. Native Ed25519
  * signatures are verified as standard EdDSA: the Carmentis Ed25519
  * scheme signs a SHA-256 digest of the message, which no JOSE verifier
  * would accept, so the SDK signs and verifies plain EdDSA instead.
  */
 export class CarmentisSignatureVerifier implements SignatureVerifier {
     private readonly algorithm: string;
+    private readonly isNativeEd25519: boolean;
 
     constructor(private readonly publicKey: PublicSignatureKey) {
-        this.algorithm = carmentisAlgorithm(publicKey.getSignatureSchemeId());
+        this.algorithm = carmentisAlgorithm(publicKey);
+        this.isNativeEd25519 = publicKey.getSignatureSchemeId() === SignatureSchemeId.ED25519;
     }
 
     isSupportingAlgorithm(algorithm: string): boolean {
-        return this.algorithm === JoseAlgorithm.EDDSA
-            ? ED25519_ALGORITHMS.includes(algorithm)
-            : this.algorithm === algorithm;
+        return isAlgorithmAccepted(this.algorithm, algorithm);
     }
 
     getPublicJwk(): Promise<JWK> {
@@ -160,7 +186,7 @@ export class CarmentisSignatureVerifier implements SignatureVerifier {
     async verify(algorithm: string, data: Uint8Array, signature: Uint8Array): Promise<boolean> {
         if (!this.isSupportingAlgorithm(algorithm)) return false;
         try {
-            if (this.algorithm === JoseAlgorithm.EDDSA) {
+            if (this.isNativeEd25519) {
                 return ed25519.verify(signature, data, await this.publicKey.getPublicKeyAsBytes());
             }
             if (this.algorithm === JoseAlgorithm.ES256K && signature.length !== 64) return false;
@@ -171,7 +197,11 @@ export class CarmentisSignatureVerifier implements SignatureVerifier {
     }
 }
 
-/** Signs with a Carmentis private key (`PrivateSignatureKey`). */
+/**
+ * Signs with a Carmentis private key: a native key (secp256k1,
+ * Ed25519, ML-DSA-65, PKMS), a `JwkPrivateSignatureKey` or a KMS key.
+ * The private key material is only read for native Ed25519 keys.
+ */
 export class CarmentisSigner implements Signer {
     static async create(privateKey: PrivateSignatureKey): Promise<CarmentisSigner> {
         const publicKey = await privateKey.getPublicKey();
@@ -179,13 +209,15 @@ export class CarmentisSigner implements Signer {
     }
 
     private readonly algorithm: string;
+    private readonly isNativeEd25519: boolean;
 
     private constructor(
         private readonly privateKey: PrivateSignatureKey,
         private readonly publicKey: PublicSignatureKey,
         private readonly identifier: string,
     ) {
-        this.algorithm = carmentisAlgorithm(privateKey.getSignatureSchemeId());
+        this.algorithm = carmentisAlgorithm(privateKey);
+        this.isNativeEd25519 = privateKey.getSignatureSchemeId() === SignatureSchemeId.ED25519;
     }
 
     getAlgorithm(): string {
@@ -213,7 +245,7 @@ export class CarmentisSigner implements Signer {
     }
 
     async sign(data: Uint8Array): Promise<Uint8Array> {
-        if (this.algorithm === JoseAlgorithm.EDDSA) {
+        if (this.isNativeEd25519) {
             return ed25519.sign(data, this.privateKey.getPrivateKeyAsBytes());
         }
         return this.privateKey.sign(data);

@@ -12,15 +12,17 @@ natively with Carmentis keys.
 
 ## Keys
 
-Every operation takes a **Carmentis key** (`PrivateSignatureKey`) or a **WebCrypto key pair**
+Every operation takes a **Carmentis key** (`PrivateSignatureKey`: native keys, `JwkPrivateSignatureKey`,
+KMS keys) or a **WebCrypto key pair**
 (`CryptoKeyPair`, the private key may be non-extractable). `createSigner` turns either into a
 `Signer`, the single signing abstraction used by every format.
 
 ```ts
 import {createSigner, importJwkKeyPair} from "@cmts-dev/carmentis-sdk-vc";
-import {Secp256k1PrivateSignatureKey} from "@cmts-dev/carmentis-sdk-core";
+import {JwkPrivateSignatureKey, Secp256k1PrivateSignatureKey} from "@cmts-dev/carmentis-sdk-core";
 
 const carmentis = await createSigner(Secp256k1PrivateSignatureKey.gen());
+const carmentisJwk = await createSigner(await JwkPrivateSignatureKey.gen("ES256"));
 const webCrypto = await createSigner(
     await crypto.subtle.generateKey({name: "ECDSA", namedCurve: "P-256"}, false, ["sign", "verify"]),
 );
@@ -32,11 +34,14 @@ const fromJwk = await createSigner(await importJwkKeyPair(privateJwk));
 | Carmentis secp256k1 | `ES256K` | `sig:secp256k1:pk:…` |
 | Carmentis ML-DSA-65 | `ML-DSA-65` | `sig:mldsa65:pk:…` |
 | Carmentis Ed25519 | `EdDSA` | `did:jwk:…` |
+| Carmentis `JwkPrivateSignatureKey` / KMS | the key's `alg`: `ES256/384/512`, `ES256K`, `Ed25519`, `Ed448`, `RS*`, `PS*`, `ML-DSA-44/65/87` | `did:jwk:…` (Carmentis encoder) |
 | WebCrypto P-256 / P-384 / P-521 | `ES256` / `ES384` / `ES512` | `did:jwk:…` |
 | WebCrypto Ed25519 | `EdDSA` | `did:jwk:…` |
 | WebCrypto RSA | `RS*` / `PS*` | `did:jwk:…` |
 
-Carmentis secp256k1 signatures are standard ES256K signatures. The Carmentis Ed25519 scheme
+Carmentis JWK keys (and the KMS keys, which extend them) sign with JOSE semantics. Native
+Carmentis secp256k1 signatures are standard ES256K signatures, native ML-DSA-65 signatures are
+standard ML-DSA-65 signatures. The Carmentis Ed25519 scheme
 signs a SHA-256 digest of the message, which no JOSE verifier accepts: the SDK signs plain
 EdDSA with the Carmentis Ed25519 key instead.
 
@@ -49,7 +54,7 @@ import {SdJwtVcIssuer, JwtVcIssuer, CredentialFormat} from "@cmts-dev/carmentis-
 const credential = await new SdJwtVcIssuer(issuer).issue({
     vct: "https://example.com/identity",
     claims: {firstName: "John", lastName: "Doe", address: {city: "Paris", zip: "75001"}},
-    holder,                       // the holder Signer, or {jwk} / {kid} from the OID4VCI proof
+    holder,                       // holder public key (e.g. JwkPublicSignatureKey), Signer, or {jwk} / {kid}
     validUntil: new Date("2030-01-01"),
 });
 

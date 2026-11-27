@@ -9,7 +9,7 @@ importers:
   .:
     dependencies:
       '@cmts-dev/carmentis-sdk-core':
-        specifier: ^1.4.2
+        specifier: ^1.17.0
         version: 1.17.0(typescript@6.0.3)
       '@noble/curves':
         specifier: ^2.3.0

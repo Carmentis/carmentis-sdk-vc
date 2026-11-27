@@ -1,6 +1,7 @@
 import {CredentialFormat} from "../../core/CredentialFormat";
 import {VcError, VcErrorCode} from "../../core/errors";
-import {holderIdentifierOf, type HolderBindingInput, toHolderBinding} from "../../core/HolderBinding";
+import type {HolderBindingInput} from "../../core/HolderBinding";
+import {holderIdentifierOf, toHolderBinding} from "../../resolver/holderBinding";
 import {toNumericDate} from "../../core/time";
 import type {Signer} from "../../crypto/Signer";
 import {Jws} from "../../jose/Jws";

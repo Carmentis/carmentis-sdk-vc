@@ -35,7 +35,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@cmts-dev/carmentis-sdk-core": "^1.4.2",
+    "@cmts-dev/carmentis-sdk-core": "^1.17.0",
     "@noble/curves": "^2.3.0",
     "@sd-jwt/core": "^0.20.0",
     "@sd-jwt/sd-jwt-vc": "^0.20.0",

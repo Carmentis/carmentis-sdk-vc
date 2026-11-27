@@ -14,8 +14,8 @@ Elle repose sur six principes :
 1. **Une seule abstraction crypto.** Un `Signer` signe des octets, rien de plus. L'encodage (JWS,
    KB-JWT, plus tard COSE) vit dans des classes à part. La même clé sert donc à tous les formats.
 2. **Deux familles de clés, traitées à égalité.** D'un côté les clés Carmentis
-   (`PrivateSignatureKey`), de l'autre les clés WebCrypto (`CryptoKeyPair`, dont la clé privée peut
-   être non-extractible).
+   (`PrivateSignatureKey` : clés natives, `JwkPrivateSignatureKey`, clés KMS), de l'autre les clés
+   WebCrypto (`CryptoKeyPair`, dont la clé privée peut être non-extractible).
 3. **Les formats sont des plugins.** Chaque format implémente `CredentialFormatHandler`. Le reste
    du code ne connaît pas les formats concrets.
 4. **Le verifier ne reçoit jamais de clé.** Il retrouve les clés à partir des identifiants
@@ -56,7 +56,7 @@ Elle repose sur six principes :
                           │                  └────────────┬─────────────┘
               ┌───────────▼───────────────────────────────▼─────────────┐
               │ crypto/  Signer · SignatureVerifier                     │
-              │   CarmentisKeys (secp256k1, Ed25519, ML-DSA-65, PKMS)   │
+              │   CarmentisKeys (natives, JWK, KMS)                     │
               │   WebCryptoKeys (P-256/384/521, Ed25519, RSA), JWK      │
               └─────────────────────────────────────────────────────────┘
               ┌─────────────────────────────────────────────────────────┐
@@ -158,8 +158,15 @@ type HolderBinding = { jwk: JWK } | { kid: string };
 - `kid` : un identifiant qu'il faut résoudre (`cnf.kid`, ou le `credentialSubject.id` d'un
   credential W3C).
 
-À l'émission, `HolderBindingInput` accepte le `Signer` du holder (émission locale, tests) ou un
-binding déjà extrait de la preuve de possession OID4VCI.
+À l'émission, `HolderBindingInput` accepte trois formes :
+
+- la clé publique du holder sous forme de `PublicSignatureKey` Carmentis, typiquement une
+  `JwkPublicSignatureKey` construite à partir de la preuve de possession OID4VCI ;
+- le `Signer` du holder (émission locale, tests) ;
+- un binding déjà extrait (`{jwk}` / `{kid}`).
+
+La normalisation (`toHolderBinding`, `holderIdentifierOf`) se trouve dans `resolver/holderBinding.ts`,
+ce qui évite que `core/` dépende de la crypto.
 
 ### `VerificationResult`
 
@@ -216,7 +223,9 @@ champs privés.
 ### Fabriques
 
 `createSigner(key)` accepte un `PrivateSignatureKey` Carmentis, un `CryptoKeyPair` ou un `Signer`
-existant. `createSignatureVerifier(key)` accepte un `PublicSignatureKey`, une `CryptoKey`, une JWK ou
+existant. Une valeur n'est considérée comme un `Signer` que si elle expose aussi `getIdentifier` et
+`getVerifier` : une `JwkPrivateSignatureKey` possède `sign` et `getAlgorithm`, et serait sinon prise
+pour un `Signer`. `createSignatureVerifier(key)` accepte un `PublicSignatureKey`, une `CryptoKey`, une JWK ou
 un `SignatureVerifier`. Les clés Carmentis sont reconnues par *duck typing* plutôt que par
 `instanceof`, pour rester robuste si `carmentis-sdk-core` est installé en plusieurs copies.
 
@@ -227,6 +236,15 @@ un `SignatureVerifier`. Les clés Carmentis sont reconnues par *duck typing* plu
 | SECP256K1, PKMS_SECP256K1 | `ES256K` | Carmentis (r‖s sur SHA-256, standard) | `sig:secp256k1:pk:…` | `EC` / `secp256k1` |
 | ML_DSA_65 | `ML-DSA-65` | Carmentis | `sig:mldsa65:pk:…` | `AKP` |
 | ED25519 | `EdDSA` | EdDSA standard (`@noble/curves`) | `did:jwk:…` | `OKP` / `Ed25519` |
+| JWK (`JwkPrivateSignatureKey`, KMS) | `alg` de la clé : `ES256/384/512`, `ES256K`, `Ed25519`, `Ed448`, `RS*`, `PS*`, `ML-DSA-44/65/87` | Carmentis (sémantique JOSE) | `did:jwk:…` | la JWK publique de la clé |
+
+Les clés JWK (`SignatureSchemeId.JWK`) et les clés KMS, qui en héritent, signent le message tel quel
+(sémantique JOSE). L'`alg` est celui de la clé (`getAlgorithm()`) et la JWK publique vient de
+`getPublicJwk()`. Le SDK n'en lit jamais la matière privée, ce qui permet la signature à distance
+(KMS). Pour une clé Ed25519, un vérificateur accepte indifféremment `EdDSA` et `Ed25519` (RFC 9864).
+
+Le ML-DSA-65 natif signe aussi le message brut : il est conforme JOSE et sa graine est compatible
+avec l'implémentation JWK (FIPS 204, `@noble/post-quantum`).
 
 Le schéma Ed25519 de Carmentis signe `SHA-256(message)`, ce qu'aucun vérificateur JOSE n'accepte.
 `CarmentisSigner` signe donc en EdDSA standard avec les octets de la clé Carmentis, et
@@ -243,8 +261,10 @@ L'identifiant est celui de l'encodeur Carmentis
   non-extractible. L'identifiant est le `did:jwk` de la clé publique.
 - `CryptoKeySignatureVerifier` importe la JWK à la demande, une fois par algorithme, et garde le
   résultat en cache.
-- `createJwkVerifier(jwk)` aiguille selon le type de clé : secp256k1 et ML-DSA-65 vont vers
-  Carmentis (absents de WebCrypto), le reste vers WebCrypto.
+- `createJwkVerifier(jwk)` délègue à la `JwkPublicSignatureKey` de Carmentis, qui couvre toutes
+  les clés de signature JOSE (EC dont secp256k1, OKP dont Ed448, RSA, AKP / ML-DSA) de façon
+  identique dans Node.js et dans les navigateurs. Seule exception : une JWK RSA sans `alg`, qui ne
+  dit pas à quel algorithme RSA elle sert, est vérifiée via WebCrypto pour les familles RS* et PS*.
 - `importJwkKeyPair(privateJwk)` importe une JWK privée en `CryptoKeyPair`, avec une clé privée
   non-extractible.
 
@@ -534,7 +554,7 @@ sdk.verifyVpToken(vpToken, {query, nonce, audience})
 
 - **Dépendances.** `@sd-jwt/*` pour SD-JWT (conformité), `dcql` pour les requêtes, `jose`
   (base64url), `valibot` (schémas W3C), `@noble/curves` (point secp256k1, EdDSA pour les clés
-  Carmentis Ed25519), `@cmts-dev/carmentis-sdk-core`.
+  Carmentis Ed25519), `@cmts-dev/carmentis-sdk-core` (≥ 1.17, pour les clés JWK).
 - **Packaging.** ESM d'abord (`"type": "module"`), build CJS fourni, dépendances externalisées
   (bundle d'environ 50 ko), `sideEffects: false`. `dcql` étant ESM-only, le build CJS exige
   Node ≥ 20.19 (`require(esm)`).
@@ -551,5 +571,6 @@ sdk.verifyVpToken(vpToken, {query, nonce, audience})
 - **Résolution** : seuls `did:jwk`, les identités Carmentis et les associations statiques sont
   résolus (pas encore de `did:web`, `did:key`, x5c ni métadonnées d'issuer).
 - **mdoc / ISO 18013-5** : non encore pris en charge.
-- **ML-DSA-65** : vérifié uniquement par l'implémentation Carmentis.
+- **Clés KMS** : elles passent par le même chemin que les clés JWK, dont elles héritent, mais elles
+  ne sont pas couvertes par les tests (un wallet KMS est nécessaire).
 - **W3C avec plusieurs sujets** : `getClaims()` renvoie les claims du premier sujet.

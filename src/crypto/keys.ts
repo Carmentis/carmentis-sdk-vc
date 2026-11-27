@@ -21,10 +21,17 @@ export type SigningKey = PrivateSignatureKey | CryptoKeyPair | Signer;
 /** A public key usable to verify signatures. */
 export type VerificationKey = PublicSignatureKey | CryptoKey | JWK | SignatureVerifier;
 
+/**
+ * Whether a value is already a `Signer`. `sign` and `getAlgorithm` alone
+ * are not enough: Carmentis `JwkPrivateSignatureKey`s have both.
+ */
 function isSigner(key: unknown): key is Signer {
     const candidate = key as Partial<Signer> | null;
     return typeof candidate === "object" && candidate !== null &&
-        typeof candidate.sign === "function" && typeof candidate.getAlgorithm === "function";
+        typeof candidate.sign === "function" &&
+        typeof candidate.getAlgorithm === "function" &&
+        typeof candidate.getIdentifier === "function" &&
+        typeof candidate.getVerifier === "function";
 }
 
 function isSignatureVerifier(key: unknown): key is SignatureVerifier {
