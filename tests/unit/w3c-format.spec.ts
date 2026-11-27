@@ -1,6 +1,6 @@
 import {describe, it, expect} from "vitest";
 import * as v from "valibot";
-import {W3cVerifiableCredentialSchema} from "../../src/core/types/w3c/W3cVerifiableCredential";
+import {W3cVerifiableCredentialSchema} from "../../src";
 
 const CREDENTIALS = {
     EXAMPLE_2: {

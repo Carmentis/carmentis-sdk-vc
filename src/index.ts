@@ -1,0 +1,80 @@
+// Facade
+export {VcSdk} from "./VcSdk";
+export type {VcSdkOptions, PresentOptions, VpTokenOptions, VpTokenVerificationOptions} from "./VcSdk";
+
+// Core model
+export type {Credential} from "./core/Credential";
+export type {Presentation} from "./core/Presentation";
+export {CredentialFormat} from "./core/CredentialFormat";
+export type {HolderBinding, HolderBindingInput} from "./core/HolderBinding";
+export {VcError, VcErrorCode} from "./core/errors";
+export {VerificationFailureReason} from "./core/VerificationResult";
+export type {VerificationError, VerificationResult} from "./core/VerificationResult";
+export {AllowListTrustPolicy, CallbackTrustPolicy} from "./core/TrustPolicy";
+export type {TrustPolicy, TrustContext} from "./core/TrustPolicy";
+
+// Crypto
+export type {Signer, SignatureVerifier} from "./crypto/Signer";
+export {createSigner, createSignatureVerifier} from "./crypto/keys";
+export type {SigningKey, VerificationKey} from "./crypto/keys";
+export {CarmentisSigner, CarmentisSignatureVerifier} from "./crypto/CarmentisKeys";
+export {CryptoKeySigner, CryptoKeySignatureVerifier, importJwkKeyPair} from "./crypto/WebCryptoKeys";
+export {JoseAlgorithm} from "./crypto/algorithms";
+export {decodeDidJwk, encodeDidJwk, jwkThumbprint} from "./crypto/jwk";
+export {Jws} from "./jose/Jws";
+export type {DecodedJws, JwsHeader} from "./jose/Jws";
+
+// Key resolution
+export {
+    CarmentisResolutionMethod,
+    DefaultKeyResolver,
+    DidJwkResolutionMethod,
+    StaticKeyResolutionMethod,
+} from "./resolver/KeyResolver";
+export type {KeyResolutionMethod, KeyResolutionOptions, KeyResolver} from "./resolver/KeyResolver";
+
+// Formats
+export type {
+    CredentialFormatHandler,
+    CredentialVerificationOptions,
+    PresentationRequest,
+    PresentationVerificationContext,
+    PresentationVerificationOptions,
+    VerificationContext,
+} from "./formats/CredentialFormatHandler";
+export {CredentialFormatRegistry} from "./formats/CredentialFormatRegistry";
+export {SdJwtVcCredential} from "./formats/sd-jwt-vc/SdJwtVcCredential";
+export type {SdJwtVcPayload} from "./formats/sd-jwt-vc/SdJwtVcCredential";
+export {SdJwtVcPresentation} from "./formats/sd-jwt-vc/SdJwtVcPresentation";
+export {SdJwtVcIssuer} from "./formats/sd-jwt-vc/SdJwtVcIssuer";
+export type {SdJwtVcIssueOptions} from "./formats/sd-jwt-vc/SdJwtVcIssuer";
+export {SdJwtVcHandler} from "./formats/sd-jwt-vc/SdJwtVcHandler";
+export {JwtVcCredential} from "./formats/jwt-vc/JwtVcCredential";
+export type {JwtVcFormat} from "./formats/jwt-vc/JwtVcCredential";
+export {JwtVcPresentation} from "./formats/jwt-vc/JwtVcPresentation";
+export {JwtVcIssuer} from "./formats/jwt-vc/JwtVcIssuer";
+export type {JwtVcIssueOptions, JwtVcIssuerOptions} from "./formats/jwt-vc/JwtVcIssuer";
+export {JwtVcHandler} from "./formats/jwt-vc/JwtVcHandler";
+export {W3cVerifiableCredentialSchema, W3cVerifiablePresentationSchema} from "./formats/jwt-vc/W3cDataModel";
+export type {W3cVerifiableCredential, W3cVerifiablePresentation} from "./formats/jwt-vc/W3cDataModel";
+
+// DCQL / OpenID4VP
+export {DcqlQueryInspector} from "./dcql/DcqlQueryInspector";
+export type {
+    DcqlRequestSummary,
+    RequestedCredential,
+    RequestedCredentialSet,
+    RequestedField,
+} from "./dcql/DcqlQueryInspector";
+export {
+    DcqlCandidate,
+    DcqlMatchResult,
+    DcqlNotSatisfiableError,
+    DcqlPresentations,
+    DcqlQueryMatcher,
+} from "./dcql/DcqlQueryMatcher";
+export type {DcqlMatchFailure, DcqlPresentationOptions} from "./dcql/DcqlQueryMatcher";
+export {DcqlVpTokenVerifier} from "./dcql/DcqlVpTokenVerifier";
+export type {VpTokenVerificationResult} from "./dcql/DcqlVpTokenVerifier";
+export {claimPathsToPresentationFrame, claimPathToString} from "./dcql/DcqlClaimPaths";
+export type {DcqlClaimPath} from "./dcql/DcqlClaimPaths";

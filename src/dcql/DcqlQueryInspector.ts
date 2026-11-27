@@ -46,6 +46,24 @@ export interface DcqlRequestSummary {
     getCredential(queryId: string): RequestedCredential | undefined;
 }
 
+/** The members of a credential query the inspector reads, common to every format. */
+interface CredentialQueryView {
+    id: string;
+    format: string;
+    multiple?: boolean;
+    require_cryptographic_holder_binding?: boolean;
+    claims?: {
+        id?: string,
+        path?: DcqlClaimPath,
+        /** Legacy mdoc claims, without `path`. */
+        namespace?: string,
+        claim_name?: string,
+        values?: (string | number | boolean)[],
+    }[];
+    claim_sets?: string[][];
+    meta?: Record<string, unknown>;
+}
+
 /**
  * Reads a DCQL query: which credentials are requested, which fields
  * of them, and the reason given by the verifier.
@@ -54,7 +72,7 @@ export class DcqlQueryInspector {
     /** Parses and validates a query given as JSON (object or string). */
     static parse(input: unknown): DcqlQuery {
         const json = typeof input === 'string' ? JSON.parse(input) : input;
-        const parsed = DcqlQuery.parse(json as any);
+        const parsed = DcqlQuery.parse(json as DcqlQuery.Input);
         DcqlQuery.validate(parsed);
         return parsed;
     }
@@ -66,7 +84,9 @@ export class DcqlQueryInspector {
             purpose: set.purpose,
         }));
 
-        const credentials: RequestedCredential[] = dcql.credentials.map(query => {
+        const credentials: RequestedCredential[] = dcql.credentials.map(credentialQuery => {
+            // the members below are common to every format, but not to the union type
+            const query = credentialQuery as unknown as CredentialQueryView;
             const purposes: unknown[] = [];
             for (const set of credentialSets) {
                 if (set.purpose === undefined) continue;
@@ -74,22 +94,23 @@ export class DcqlQueryInspector {
                     purposes.push(set.purpose);
                 }
             }
-            const claims = ((query as any).claims ?? []) as {
-                id?: string, path: DcqlClaimPath, values?: (string | number | boolean)[]
-            }[];
+            const claims = query.claims ?? [];
             return {
                 id: query.id,
                 format: query.format,
-                meta: (query as any).meta,
+                meta: query.meta,
                 multiple: query.multiple ?? false,
                 requireCryptographicHolderBinding: query.require_cryptographic_holder_binding ?? true,
-                fields: claims.map(claim => ({
-                    ...(claim.id !== undefined && {id: claim.id}),
-                    path: claim.path,
-                    pathString: claimPathToString(claim.path),
-                    ...(claim.values !== undefined && {values: claim.values}),
-                })),
-                claimSets: (query as any).claim_sets,
+                fields: claims.map(claim => {
+                    const path = claim.path ?? [claim.namespace ?? "", claim.claim_name ?? ""];
+                    return {
+                        ...(claim.id !== undefined && {id: claim.id}),
+                        path,
+                        pathString: claimPathToString(path),
+                        ...(claim.values !== undefined && {values: claim.values}),
+                    };
+                }),
+                claimSets: query.claim_sets,
                 purposes,
             };
         });

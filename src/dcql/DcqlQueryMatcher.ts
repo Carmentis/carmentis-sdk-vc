@@ -1,99 +1,153 @@
-import {DcqlQuery, DcqlQueryResult} from "dcql";
-import {IDcqlCredential} from "./IDcqlMatching";
-import {ICredential} from "../core/ICredential";
-import {CredentialFormat} from "../core/CredentialFormat";
-import {DcqlClaimPath} from "./DcqlClaimPaths";
-import {DcqlQueryInspector, DcqlRequestSummary, RequestedCredential} from "./DcqlQueryInspector";
-import {DcqlPresentationOptions, DcqlPresentations, DcqlPresenter} from "./DcqlPresenter";
-import {IPresentation} from "../core/IPresentation";
+import {DcqlQuery, type DcqlQueryResult} from "dcql";
+import type {Credential} from "../core/Credential";
+import type {CredentialFormat} from "../core/CredentialFormat";
+import {VcError, VcErrorCode} from "../core/errors";
+import type {Presentation} from "../core/Presentation";
+import type {Signer} from "../crypto/Signer";
+import {CredentialFormatRegistry} from "../formats/CredentialFormatRegistry";
+import type {DcqlClaimPath} from "./DcqlClaimPaths";
+import {DcqlQueryInspector, type DcqlRequestSummary, type RequestedCredential} from "./DcqlQueryInspector";
 
 /**
  * A credential of the wallet able to answer a credential query,
  * together with the claims the query asks for.
  */
-export class DcqlQueryMatchingCredentials {
+export class DcqlCandidate {
     constructor(
-        readonly queryId: string,
-        /** Position of the credential in the array given to `matchQuery`. */
-        readonly credentialIndex: number,
-        readonly credential: ICredential,
-        /** DCQL format of the query (`dc+sd-jwt`, `jwt_vc_json`, ...). */
-        readonly dcqlFormat: string,
+        private readonly queryId: string,
+        /** Position of the credential in the array given to `match`. */
+        private readonly credentialIndex: number,
+        private readonly credential: Credential,
         /** Paths of the claims to disclose for this query. */
-        readonly claimPaths: DcqlClaimPath[],
+        private readonly claimPaths: DcqlClaimPath[],
         /** Index of the `claim_sets` entry that matched, if any. */
-        readonly claimSetIndex: number | undefined,
-        private readonly claims: unknown[],
+        private readonly claimSetIndex: number | undefined,
     ) {
+    }
+
+    getQueryId(): string {
+        return this.queryId;
+    }
+
+    getCredentialIndex(): number {
+        return this.credentialIndex;
+    }
+
+    getCredential(): Credential {
+        return this.credential;
     }
 
     getFormat(): CredentialFormat {
         return this.credential.getFormat();
     }
 
-    /** Values of the requested claims, as matched by DCQL. */
-    getRequiredClaims(): unknown[] {
-        return this.claims;
+    getClaimPaths(): DcqlClaimPath[] {
+        return this.claimPaths.map((path) => [...path]);
+    }
+
+    getClaimSetIndex(): number | undefined {
+        return this.claimSetIndex;
     }
 
     /**
-     * `exact` when the presentation will only reveal the requested
-     * claims, `all` when the format cannot hide the others (the whole
-     * credential is given to the verifier).
+     * `exact` when the presentation only reveals the requested claims,
+     * `all` when the format cannot hide the others: the whole credential
+     * is given to the verifier, which the wallet should tell the user.
      */
-    get discloses(): 'exact' | 'all' {
-        return this.credential.isSupportingSelectiveDisclosure() ? 'exact' : 'all';
-    }
-
-    get isSelectivelyDisclosable(): boolean {
-        return this.credential.isSupportingSelectiveDisclosure();
+    getDisclosure(): "exact" | "all" {
+        return this.credential.isSelectivelyDisclosable() ? "exact" : "all";
     }
 }
-
-/** Alias kept for readability of the public API. */
-export type DcqlCandidate = DcqlQueryMatchingCredentials;
 
 export interface DcqlMatchFailure {
     credentialIndex: number;
-    reasons: ('format_or_meta' | 'claims' | 'trusted_authorities')[];
+    reasons: ("format_or_meta" | "claims" | "trusted_authorities")[];
 }
 
-export class DcqlNotSatisfiableError extends Error {
+export class DcqlNotSatisfiableError extends VcError {
     constructor(
         readonly missingQueryIds: string[],
         readonly failures: Record<string, DcqlMatchFailure[]>,
     ) {
         super(
+            VcErrorCode.DCQL_NOT_SATISFIABLE,
             missingQueryIds.length > 0
-                ? `The DCQL query cannot be satisfied: no credential for ${missingQueryIds.join(', ')}`
-                : 'The DCQL query cannot be satisfied'
+                ? `The DCQL query cannot be satisfied: no credential for ${missingQueryIds.join(", ")}`
+                : "The DCQL query cannot be satisfied",
         );
-        this.name = 'DcqlNotSatisfiableError';
+        this.name = "DcqlNotSatisfiableError";
     }
 }
 
-export class DcqlQueryMatchingResults {
+export interface DcqlPresentationOptions {
+    /** Key of the holder, the one the credentials are bound to. */
+    holder: Signer;
+    nonce: string;
+    /** Identifier of the verifier (OID4VP `client_id`). */
+    audience: string;
+    issuedAt?: Date;
+    /**
+     * Credential to present per query when several match: its index
+     * among `getCandidates(queryId)`, the credential itself, or a list
+     * of them when the query accepts `multiple`. The first candidate by
+     * default (every candidate for a `multiple` query).
+     */
+    selection?: Record<string, number | Credential | (number | Credential)[]>;
+}
+
+/** Presentations answering a DCQL query, by credential query id. */
+export class DcqlPresentations {
+    constructor(private readonly byQuery: Map<string, Presentation[]>) {
+    }
+
+    getQueryIds(): string[] {
+        return [...this.byQuery.keys()];
+    }
+
+    get(queryId: string): Presentation[] {
+        return [...(this.byQuery.get(queryId) ?? [])];
+    }
+
+    entries(): [string, Presentation[]][] {
+        return [...this.byQuery.entries()].map(([id, presentations]) => [id, [...presentations]]);
+    }
+
+    /** The `vp_token` of an OpenID4VP response. */
+    toVpToken(): Record<string, string[]> {
+        return Object.fromEntries(
+            this.entries().map(([id, presentations]) => [id, presentations.map((p) => p.serialize())]),
+        );
+    }
+}
+
+/** Result of matching a DCQL query against the credentials of a wallet. */
+export class DcqlMatchResult {
     private readonly summary: DcqlRequestSummary;
 
     constructor(
-        private readonly dcql: DcqlQuery,
-        private readonly credentials: ICredential[],
-        private readonly matchingResult: DcqlQueryResult
+        private readonly query: DcqlQuery,
+        private readonly credentials: Credential[],
+        private readonly result: DcqlQueryResult,
+        private readonly registry: CredentialFormatRegistry,
     ) {
-        this.summary = DcqlQueryInspector.inspect(dcql);
+        this.summary = DcqlQueryInspector.inspect(query);
     }
 
-    getDcqlQuery(): DcqlQuery {
-        return this.dcql;
+    getQuery(): DcqlQuery {
+        return this.query;
     }
 
-    /** Requested credentials / fields / purposes of the query. */
+    /** Requested credentials, claims and purposes, e.g. to display the request. */
     getRequestSummary(): DcqlRequestSummary {
         return this.summary;
     }
 
+    getRequestedCredential(queryId: string): RequestedCredential | undefined {
+        return this.summary.getCredential(queryId);
+    }
+
     canBeSatisfied(): boolean {
-        return this.matchingResult.can_be_satisfied
+        return this.result.can_be_satisfied;
     }
 
     /**
@@ -103,105 +157,98 @@ export class DcqlQueryMatchingResults {
      * included when they can be satisfied.
      */
     getSelectedQueryIds(): string[] {
-        const sets = this.matchingResult.credential_sets;
+        const sets = this.result.credential_sets;
+        if (!sets) return this.summary.credentials.map((c) => c.id);
         const ids = new Set<string>();
-        if (!sets) {
-            this.summary.credentials.forEach(c => ids.add(c.id));
-            return [...ids];
-        }
         for (const set of sets) {
-            const option = set.matching_options?.[0];
-            if (option) option.forEach(id => ids.add(id));
+            set.matching_options?.[0]?.forEach((id) => ids.add(id));
         }
         return [...ids];
     }
 
     /** Credentials able to answer the query, in wallet order. */
     getCandidates(queryId: string): DcqlCandidate[] {
-        const match = this.matchingResult.credential_matches[queryId];
-        const valid = match?.valid_credentials;
+        const valid = this.result.credential_matches[queryId]?.valid_credentials;
         if (!valid) return [];
-
         const query = this.summary.getCredential(queryId);
-        return valid.map(validCredential => {
+        return valid.map((validCredential) => {
             const claims = validCredential.claims;
             const claimSet = claims.valid_claim_sets?.[0];
             const claimIndexes: number[] =
                 claimSet?.valid_claim_indexes ??
-                claims.valid_claims?.map(claim => claim.claim_index) ??
+                claims.valid_claims?.map((claim) => claim.claim_index) ??
                 [];
-            const validClaims = claims.valid_claims ?? [];
-            return new DcqlQueryMatchingCredentials(
+            const paths = claimIndexes
+                .map((i) => query?.fields[i]?.path)
+                .filter((path): path is DcqlClaimPath => path !== undefined);
+            return new DcqlCandidate(
                 queryId,
                 validCredential.input_credential_index,
                 this.credentials[validCredential.input_credential_index],
-                validCredential.meta.output.credential_format,
-                claimIndexes.map(i => query?.fields[i]?.path).filter((p): p is DcqlClaimPath => p !== undefined),
+                paths,
                 claimSet?.claim_set_index,
-                validClaims.filter(c => claimIndexes.includes(c.claim_index)).map(c => c.output),
             );
         });
     }
 
-    /** Why wallet credentials were rejected for the query. */
+    /** Why the credentials of the wallet were rejected for the query. */
     getFailures(queryId: string): DcqlMatchFailure[] {
-        const failed = this.matchingResult.credential_matches[queryId]?.failed_credentials ?? [];
-        return failed.map(f => {
-            const reasons: DcqlMatchFailure['reasons'] = [];
-            if (!f.meta.success) reasons.push('format_or_meta');
-            if (!f.claims.success) reasons.push('claims');
-            if (!f.trusted_authorities.success) reasons.push('trusted_authorities');
+        const failed = this.result.credential_matches[queryId]?.failed_credentials ?? [];
+        return failed.map((f) => {
+            const reasons: DcqlMatchFailure["reasons"] = [];
+            if (!f.meta.success) reasons.push("format_or_meta");
+            if (!f.claims.success) reasons.push("claims");
+            if (!f.trusted_authorities.success) reasons.push("trusted_authorities");
             return {credentialIndex: f.input_credential_index, reasons};
         });
     }
 
-    /** The requested query (id, fields, purposes) for a candidate. */
-    getRequestedCredential(queryId: string): RequestedCredential | undefined {
-        return this.summary.getCredential(queryId);
-    }
-
     /** Candidates of every query to answer. */
-    satisfiedCredentials(): Map<string, DcqlQueryMatchingCredentials[]> {
-        const res = new Map<string, DcqlQueryMatchingCredentials[]>();
+    getSatisfiedQueries(): Map<string, DcqlCandidate[]> {
+        const result = new Map<string, DcqlCandidate[]>();
         for (const id of this.getSelectedQueryIds()) {
             const candidates = this.getCandidates(id);
-            if (candidates.length > 0) res.set(id, candidates);
+            if (candidates.length > 0) result.set(id, candidates);
         }
-        return res;
+        return result;
     }
 
     /**
-     * Builds the presentation(s) answering one credential query: the
-     * selected candidate (the first one by default), or every
-     * candidate when the query allows `multiple`.
+     * Builds the presentation(s) answering one credential query,
+     * disclosing only the requested claims.
      */
-    async createPresentation(
-        queryId: string,
-        options: DcqlPresentationOptions,
-    ): Promise<IPresentation<any>[]> {
+    async createPresentation(queryId: string, options: DcqlPresentationOptions): Promise<Presentation[]> {
         const candidates = this.getCandidates(queryId);
         if (candidates.length === 0) {
             throw new DcqlNotSatisfiableError([queryId], {[queryId]: this.getFailures(queryId)});
         }
         const chosen = this.chooseCandidates(queryId, candidates, options);
-        const presenter = options.presenter ?? DcqlPresenter.default();
-        return Promise.all(chosen.map(candidate => presenter.present(candidate, options)));
+        return Promise.all(chosen.map((candidate) => {
+            const credential = candidate.getCredential();
+            return this.registry.getHandler(credential.getFormat()).present(credential, {
+                holder: options.holder,
+                nonce: options.nonce,
+                audience: options.audience,
+                issuedAt: options.issuedAt,
+                disclose: candidate.getClaimPaths(),
+            });
+        }));
     }
 
     /**
-     * Builds the presentations answering every credential query to
-     * answer (see `getSelectedQueryIds`). Throws
-     * `DcqlNotSatisfiableError` if the wallet cannot answer them.
+     * Builds the presentations answering the query (see
+     * `getSelectedQueryIds`). Throws `DcqlNotSatisfiableError` if the
+     * wallet cannot answer it.
      */
     async createPresentations(options: DcqlPresentationOptions): Promise<DcqlPresentations> {
         if (!this.canBeSatisfied()) {
-            const ids = this.summary.credentials.map(c => c.id);
+            const ids = this.summary.credentials.map((c) => c.id);
             throw new DcqlNotSatisfiableError(
-                ids.filter(id => this.getCandidates(id).length === 0),
-                Object.fromEntries(ids.map(id => [id, this.getFailures(id)])),
+                ids.filter((id) => this.getCandidates(id).length === 0),
+                Object.fromEntries(ids.map((id) => [id, this.getFailures(id)])),
             );
         }
-        const byQuery = new Map<string, IPresentation<any>[]>();
+        const byQuery = new Map<string, Presentation[]>();
         for (const id of this.getSelectedQueryIds()) {
             if (this.getCandidates(id).length === 0) continue; // optional and unmatched
             byQuery.set(id, await this.createPresentation(id, options));
@@ -221,27 +268,32 @@ export class DcqlQueryMatchingResults {
         }
         const wanted = Array.isArray(selection) ? selection : [selection];
         if (!multiple && wanted.length > 1) {
-            throw new Error(`Query '${queryId}' accepts a single credential, ${wanted.length} selected`);
+            throw new VcError(VcErrorCode.INVALID_ARGUMENT, `Query '${queryId}' accepts a single credential, ${wanted.length} selected`);
         }
-        return wanted.map(w => {
-            const found = typeof w === 'number'
+        return wanted.map((w) => {
+            const found = typeof w === "number"
                 ? candidates[w]
-                : candidates.find(c => c.credential === w);
-            if (!found) throw new Error(`Selected credential is not a candidate of query '${queryId}'`);
+                : candidates.find((c) => c.getCredential() === w);
+            if (!found) {
+                throw new VcError(VcErrorCode.INVALID_ARGUMENT, `The selected credential is not a candidate of query '${queryId}'`);
+            }
             return found;
         });
     }
 }
 
+/** Matches DCQL queries against the credentials of a wallet. */
 export class DcqlQueryMatcher {
-    static async matchQuery(dcql: DcqlQuery, credentials: (ICredential & IDcqlCredential)[]) {
-        DcqlQuery.validate(dcql);
-        const formattedCredentials = await Promise.all(
-            credentials.map(
-                (credential) => credential.getDcqlCredential()
-            )
-        );
-        const result = DcqlQuery.query(dcql, formattedCredentials)
-        return new DcqlQueryMatchingResults(dcql, credentials, result)
+    constructor(private readonly registry: CredentialFormatRegistry = CredentialFormatRegistry.default()) {
+    }
+
+    /**
+     * @param query the DCQL query, parsed or as JSON (object or string)
+     * @param credentials the credentials of the wallet
+     */
+    match(query: DcqlQuery | unknown, credentials: Credential[]): DcqlMatchResult {
+        const dcql = DcqlQueryInspector.parse(query);
+        const result = DcqlQuery.query(dcql, credentials.map((credential) => credential.toDcqlCredential()));
+        return new DcqlMatchResult(dcql, credentials, result, this.registry);
     }
 }
