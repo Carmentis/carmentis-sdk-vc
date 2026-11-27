@@ -1,6 +1,6 @@
 {
   "name": "@cmts-dev/carmentis-sdk-vc",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "repository": "github:Carmentis/carmentis-sdk-vc",
   "description": "Issue, present and verify verifiable credentials (SD-JWT VC, W3C JWT VC) with DCQL / OpenID4VP support, natively compatible with Carmentis keys.",
   "license": "Apache-2.0",
