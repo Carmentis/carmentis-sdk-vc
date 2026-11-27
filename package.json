@@ -1,34 +1,46 @@
 {
   "name": "@cmts-dev/carmentis-sdk-vc",
-  "version": "1.0.0",
+  "version": "1.4.2",
+  "description": "Issue, present and verify verifiable credentials (SD-JWT VC, W3C JWT VC) with DCQL / OpenID4VP support, natively compatible with Carmentis keys.",
   "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20.19"
+  },
   "main": "./dist/carmentis-sdk-vc.cjs",
   "module": "./dist/carmentis-sdk-vc.js",
-  "types": "./dist/carmentis-sdk-vc.d.ts",
-  "typesVersions": {
-    "*": {
-      "*": [
-        "./dist/carmentis-sdk-vc.d.ts"
-      ]
-    }
-  },
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/carmentis-sdk-vc.js",
-      "require": "./dist/carmentis-sdk-vc.cjs",
-      "types": "./dist/carmentis-sdk-vc.d.ts"
-    }
+      "require": "./dist/carmentis-sdk-vc.cjs"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
   ],
   "scripts": {
     "dev": "vite",
-    "build": "barrelsby --config barrelsby.json && vite build",
-    "test": "vitest --globals"
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "publishConfig": {
     "access": "public"
+  },
+  "dependencies": {
+    "@cmts-dev/carmentis-sdk-core": "^1.4.2",
+    "@noble/curves": "^2.3.0",
+    "@sd-jwt/core": "^0.20.0",
+    "@sd-jwt/sd-jwt-vc": "^0.20.0",
+    "dcql": "^3.0.0",
+    "jose": "^6.2.8",
+    "valibot": "^1.4.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -40,20 +52,12 @@
     "@typescript-eslint/eslint-plugin": "^8.59.4",
     "@typescript-eslint/parser": "^8.59.4",
     "@vitest/coverage-v8": "4.1.3",
-    "barrelsby": "^2.8.1",
     "eslint": "^10.4.0",
     "globals": "^17.6.0",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.4",
     "vite": "^8.0.4",
     "vite-plugin-dts": "^4.5.4",
-    "vite-plugin-node-polyfills": "^0.26.0",
     "vitest": "^4.1.3"
-  },
-  "dependencies": {
-    "@peculiar/x509": "^2.0.0",
-    "@sd-jwt/crypto-browser": "^0.19.0",
-    "@sd-jwt/sd-jwt-vc": "^0.20.0",
-    "jose": "^6.2.8"
   }
 }

@@ -1,17 +1,13 @@
-import tseslint from "@typescript-eslint/eslint-plugin";
-import tsparser from "@typescript-eslint/parser";
+import tseslint from "typescript-eslint";
 
-export default [
-    {
-        files: ["src/**/*.ts"],
-        languageOptions: {
-            parser: tsparser,
-        },
-        plugins: {
-            "@typescript-eslint": tseslint,
-        },
-        rules: {
-            "@typescript-eslint/explicit-function-return-type": "error",
-        },
+export default tseslint.config({
+    files: ["src/**/*.ts"],
+    extends: [tseslint.configs.recommended],
+    rules: {
+        "@typescript-eslint/no-unused-vars": ["error", {
+            argsIgnorePattern: "^_",
+            varsIgnorePattern: "^_",
+            destructuredArrayIgnorePattern: "^_",
+        }],
     },
-];
+});
