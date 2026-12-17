@@ -15,6 +15,8 @@ export enum VcErrorCode {
     INVALID_ARGUMENT = "invalid_argument",
     HOLDER_KEY_MISMATCH = "holder_key_mismatch",
     DCQL_NOT_SATISFIABLE = "dcql_not_satisfiable",
+    /** A status list cannot be fetched or is not acceptable. */
+    STATUS_UNAVAILABLE = "status_unavailable",
 }
 
 export class VcError extends Error {

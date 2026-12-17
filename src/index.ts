@@ -32,6 +32,24 @@ export {
     StaticKeyResolutionMethod,
 } from "./resolver/KeyResolver";
 export type {KeyResolutionMethod, KeyResolutionOptions, KeyResolver} from "./resolver/KeyResolver";
+export {CallbackX5cChainValidator, X5cResolutionMethod} from "./resolver/X5cResolutionMethod";
+export type {
+    X5cChainValidationCallback,
+    X5cChainValidator,
+    X5cValidationContext,
+} from "./resolver/X5cResolutionMethod";
+
+// Revocation status (Token Status List)
+export {
+    DEFAULT_STATUS_LIST_TIMEOUT_MS,
+    HttpStatusListFetcher,
+    STATUS_LIST_JWT_MEDIA_TYPE,
+} from "./status/StatusListFetcher";
+export type {FetchFunction, HttpStatusListFetcherOptions, StatusListFetcher} from "./status/StatusListFetcher";
+export {StatusList, TokenStatus} from "./status/StatusList";
+export type {StatusListBits, StatusListReference} from "./status/StatusList";
+export {STATUS_LIST_JWT_TYPE, StatusListTokenVerifier} from "./status/StatusListTokenVerifier";
+export type {StatusListTokenVerificationContext} from "./status/StatusListTokenVerifier";
 
 // Formats
 export type {

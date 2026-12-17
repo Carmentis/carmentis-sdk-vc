@@ -49,10 +49,15 @@ Elle repose sur six principes :
 └─────────┬──────────┘          └─────────┬──────────┘
           │  @sd-jwt/*                    │
           └───────────────┬───────────────┘
-              ┌───────────▼────────────┐     ┌──────────────────────────┐
+                          │                  ┌──────────────────────────┐
+                          │                  │ status/                  │
+                          │                  │  Token Status List :     │
+                          │                  │  fetcher, liste, jeton   │
+                          │                  └────────────┬─────────────┘
+              ┌───────────▼────────────┐     ┌────────────▼─────────────┐
               │ jose/Jws               │     │ resolver/                │
               │  encodage JWS compact  │     │  KeyResolver, méthodes,  │
-              └───────────┬────────────┘     │  holder binding          │
+              └───────────┬────────────┘     │  x5c, holder binding     │
                           │                  └────────────┬─────────────┘
               ┌───────────▼───────────────────────────────▼─────────────┐
               │ crypto/  Signer · SignatureVerifier                     │
@@ -95,7 +100,13 @@ src/
 │   └── Jws.ts                       signature / décodage / vérification JWS compact
 ├── resolver/
 │   ├── KeyResolver.ts               résolution identifiant → clé
+│   ├── X5cResolutionMethod.ts       clé du certificat feuille x5c, validateur de chaîne
 │   └── holderBinding.ts             résolution et contrôle du holder binding
+├── status/
+│   ├── StatusListFetcher.ts         téléchargement des listes (interface + fetch HTTP)
+│   ├── StatusList.ts                décodage / encodage d'une Token Status List
+│   ├── StatusListTokenVerifier.ts   vérification d'un jeton statuslist+jwt
+│   └── checkCredentialStatus.ts     contrôle du statut d'un credential (raisons d'échec)
 ├── formats/
 │   ├── CredentialFormatHandler.ts   contrat des plugins + contrôles partagés
 │   ├── CredentialFormatRegistry.ts  liste des handlers, détection, routage
@@ -140,6 +151,8 @@ parsing.
 
 `getClaims()` donne une vue normalisée commune à tous les formats. Les formats exposent en plus leur
 représentation brute : `SdJwtVcCredential.getPayload()`, `JwtVcCredential.getVerifiableCredential()`.
+`SdJwtVcCredential.getStatusReference()` donne l'entrée du credential dans une Token Status List
+(`{uri, idx}`), pour l'afficher.
 
 ### `Presentation`
 
@@ -178,6 +191,16 @@ interface VerificationResult { valid: boolean; errors: { reason: VerificationFai
 ce qui permet à l'appelant de voir d'un coup qu'une présentation est à la fois expirée **et** mal liée
 à son holder. `reason` est stable et sert au code. `message` est destiné aux logs.
 
+Le statut de révocation produit des raisons distinctes, pour que l'appelant choisisse sa politique
+(par exemple « ne bloquer que les credentials révoqués ») :
+
+| Raison | Cas |
+|---|---|
+| `REVOKED` | statut `0x01` (INVALID) |
+| `SUSPENDED` | statut `0x02` |
+| `UNKNOWN` | autre valeur (`0x03`, valeurs propres à une application) |
+| `STATUS_UNAVAILABLE` | statut impossible à établir : liste injoignable, mauvais content-type, JWT invalide, mauvaise signature, `sub` différent de l'URI, liste expirée, index hors liste |
+
 ### `TrustPolicy`
 
 Vérifier une signature prouve seulement qui a signé, pas qu'il faut faire confiance au signataire.
@@ -189,7 +212,7 @@ pas contrôlée.
 
 Les exceptions portent un `code` (`VcErrorCode`) : `MALFORMED`, `UNSUPPORTED_FORMAT`,
 `UNSUPPORTED_ALGORITHM`, `UNSUPPORTED_KEY`, `UNRESOLVABLE_KEY`, `INVALID_ARGUMENT`,
-`HOLDER_KEY_MISMATCH`, `DCQL_NOT_SATISFIABLE`.
+`HOLDER_KEY_MISMATCH`, `DCQL_NOT_SATISFIABLE`, `STATUS_UNAVAILABLE`.
 
 ### Temps
 
@@ -290,9 +313,12 @@ L'identifiant est celui de l'encodeur Carmentis
 ## 7. Résolution des clés (`resolver/`)
 
 ```ts
-interface KeyResolver { resolve(identifier, {kid?}): Promise<SignatureVerifier> }
-interface KeyResolutionMethod { isSupporting(identifier): boolean; resolve(identifier, options) }
+interface KeyResolver { resolve(identifier, {kid?, header?}): Promise<SignatureVerifier> }
+interface KeyResolutionMethod { isSupporting(identifier, options?): boolean; resolve(identifier, options) }
 ```
+
+`header` est le header JOSE du jeton signé : une méthode peut y trouver la clé (`x5c`). Les handlers
+le transmettent pour la clé de l'issuer comme pour celle du holder.
 
 `DefaultKeyResolver` essaie ses méthodes dans l'ordre. Les méthodes passées au constructeur passent
 en premier, puis viennent les deux méthodes intégrées :
@@ -302,6 +328,18 @@ en premier, puis viennent les deux méthodes intégrées :
 | `DidJwkResolutionMethod` | `did:jwk:…` | décodée de l'identifiant |
 | `CarmentisResolutionMethod` | `sig:…` | décodée par l'encodeur Carmentis |
 | `StaticKeyResolutionMethod` | liste fixe | associations identifiant → clé (ex. issuer identifié par une URL) |
+| `X5cResolutionMethod` | tout jeton portant un header `x5c` | clé du certificat feuille, importée avec WebCrypto |
+
+`X5cResolutionMethod` n'est **pas** active par défaut. Sans validateur, elle accepte n'importe quel
+certificat porté par le jeton : n'importe qui pourrait alors signer un credential sous n'importe quel
+`iss`. La validation de la chaîne (ancre de confiance, dates, révocation, SAN ↔ `iss`) est déléguée
+à un `X5cChainValidator` (`validate(chain, {identifier, header})`, ou un simple callback) : le SDK ne
+code en dur aucune ancre. Deux façons de l'activer :
+
+- `new VcSdk({x5cChainValidator})` : le résolveur par défaut essaie alors `x5c` en premier, avec ce
+  validateur ;
+- `new DefaultKeyResolver([new X5cResolutionMethod(validator?)])`, pour un résolveur explicite (sans
+  validateur, la confiance dans la feuille est assumée par l'appelant).
 
 Pour ajouter `did:web` ou des métadonnées d'issuer JWT VC, il suffit d'implémenter une
 `KeyResolutionMethod`.
@@ -401,7 +439,7 @@ les abstractions du SDK :
 
 - Le payload contient `iss` (identifiant du signer), `vct`, `iat`, ainsi que `sub`, `nbf`, `exp`,
   `cnf` et `status` (Token Status List) quand ils sont fournis.
-- Le header vaut `{typ: "dc+sd-jwt", alg, kid?}`.
+- Le header vaut `{typ: "dc+sd-jwt", alg, kid?, x5c?}` (`x5c` fourni par l'option `x5c`, cas HAIP).
 - Par défaut, `defaultDisclosureFrame` rend chaque claim divulgable, y compris les membres des objets
   imbriqués : une claim oubliée reste privée.
 
@@ -418,10 +456,13 @@ parce que les chemins DCQL d'un SD-JWT VC portent sur tout le payload.
 
 **Vérification.**
 
-1. Résolution de la clé de l'issuer depuis `iss` (+ `kid`).
-2. `safeVerify` de la lib : signature, disclosures, `sd_hash`, signature du KB-JWT, dates, statut.
+1. Résolution de la clé de l'issuer depuis `iss` (+ `kid`, + header pour `x5c`).
+2. `safeVerify` de la lib : signature, disclosures, `sd_hash`, signature du KB-JWT, dates. Le statut
+   est désactivé côté lib (`disableStatusVerification`) : sa vérification utiliserait le `fetch`
+   global et exige un `statusVerifier`.
 3. Nonce, audience et `iat` contrôlés par le SDK, avec des raisons explicites.
-4. Contrôle de la confiance dans l'issuer.
+4. Statut de révocation, contrôlé par le SDK (voir *Statut de révocation* ci-dessous).
+5. Contrôle de la confiance dans l'issuer.
 
 Les codes d'erreur de la lib sont convertis en `VerificationFailureReason`. Le message sert à
 corriger un défaut de la lib, qui classe « invalid JWT signature » en `INVALID_SD_JWT`.
@@ -457,6 +498,39 @@ conservés.
 - **Format DCQL.** Les deux profils répondent au format `jwt_vc_json`, le seul identifiant OID4VP
   pour un VC W3C sécurisé par JWT. Les chemins DCQL portent sur le VC (`credentialSubject…`).
 
+### Statut de révocation (`status/`)
+
+Implémente l'IETF Token Status List pour les credentials portant `status.status_list = {uri, idx}`.
+Le contrôle est indépendant du format : `checkCredentialStatus(errors, context, status, issuer,
+issuerVerifier)` reçoit la claim `status` et la clé de l'issuer déjà résolue.
+
+1. **Téléchargement.** `StatusListFetcher` (`fetch(uri): Promise<string>`) est injecté par le
+   contexte. L'implémentation par défaut, `HttpStatusListFetcher`, appelle une fonction compatible
+   `fetch` (la globale, cherchée à chaque appel, ou une fournie) avec
+   `Accept: application/statuslist+jwt`, un timeout de 10 s, et refuse les statuts HTTP d'erreur,
+   les autres content-types et les URI non HTTP(S). Passer une simple fonction `fetch` (par exemple
+   celle de `@tauri-apps/plugin-http`) suffit : `toStatusListFetcher` l'enveloppe.
+2. **Vérification du jeton** (`StatusListTokenVerifier`). `typ` = `statuslist+jwt`, algorithme non
+   interdit, signature, `sub` égal à l'URI du credential, `exp` avec la tolérance d'horloge. `ttl`
+   indique combien de temps une liste téléchargée peut être mise en cache : il ne rend pas invalide
+   une liste qui vient d'être téléchargée, et n'est que contrôlé syntaxiquement. La clé est cherchée
+   dans cet ordre, la première trouvée étant utilisée :
+   1. le certificat feuille du header `x5c`, avec le `x5cChainValidator` du SDK s'il y en a un
+      (sinon la feuille est acceptée : l'URI de la liste est signée par l'issuer dans le credential
+      et la liste est servie en HTTPS) ;
+   2. `kid` / `iss` du jeton, par le `KeyResolver` ;
+   3. la clé de l'issuer du credential.
+3. **Lecture** (`StatusList`). `bits` ∈ {1, 2, 4, 8}, statuts rangés bits de poids faible en premier,
+   `lst` compressé en DEFLATE (ZLIB) et décompressé avec l'API Compression Streams (navigateurs et
+   Node.js, sans dépendance). La taille décompressée est bornée (16 Mio). `StatusList.create()` /
+   `encode()` permettent de publier une liste.
+4. **Résultat.** `0x00` rien, `0x01` `REVOKED`, `0x02` `SUSPENDED`, autre valeur `UNKNOWN`, tout
+   échec des étapes 1 à 3 `STATUS_UNAVAILABLE`. Les autres contrôles continuent de s'accumuler.
+
+`checkStatus: false` (options du SDK ou de l'appel) désactive le contrôle : aucune requête n'est
+faite. Le contrôle s'applique à `verifyCredential`, `verifyPresentation` et donc à
+`DcqlVpTokenVerifier`, qui délègue aux handlers avec le même contexte.
+
 ## 9. DCQL et OpenID4VP (`dcql/`)
 
 Le moteur de requête est la librairie de référence `dcql`. Le SDK l'entoure de quatre composants.
@@ -487,12 +561,14 @@ Le moteur de requête est la librairie de référence `dcql`. Le SDK l'entoure d
 ## 10. La façade (`VcSdk`)
 
 `VcSdk` assemble un registre (formats intégrés + `handlers` fournis), un `KeyResolver` (par défaut
-`DefaultKeyResolver`) et des valeurs par défaut (`trust`, `clockToleranceSeconds`).
+`DefaultKeyResolver`) et des valeurs par défaut (`trust`, `clockToleranceSeconds`, `checkStatus`,
+`statusListFetcher`, `x5cChainValidator`). `checkStatus` et `statusListFetcher` peuvent aussi être
+passés à chaque appel `verify*`.
 
 | Méthode | Rôle |
 |---|---|
 | `parseCredential(raw, format?)` / `parsePresentation(raw, format?)` | parsing avec détection du format |
-| `verifyCredential(credential \| raw, options?)` | signature, validité, confiance |
+| `verifyCredential(credential \| raw, options?)` | signature, validité, statut, confiance |
 | `present(credential, {holder, nonce, audience, disclose?})` | `holder` accepte une `SigningKey` brute |
 | `verifyPresentation(presentation \| raw, {nonce, audience, …})` | vérification complète |
 | `matchDcqlQuery(query, credentials)` | wallet : matching |
@@ -525,6 +601,7 @@ SdJwtVcIssuer(issuerSigner).issue({
                                                                              ├─ signature, disclosures, sd_hash
                                                                              ├─ clé holder ← cnf ; signature KB
                                                                              ├─ nonce, aud, iat, nbf/exp
+                                                                             ├─ statut ← StatusListFetcher(uri)
                                                                              └─ TrustPolicy(iss)
 ```
 
@@ -547,13 +624,15 @@ sdk.verifyVpToken(vpToken, {query, nonce, audience})
 |---|---|
 | Nouveau format (mdoc…) | implémenter `CredentialFormatHandler`, puis `new VcSdk({handlers: [h]})` |
 | Nouvelle méthode d'identifiant (`did:web`…) | implémenter `KeyResolutionMethod`, puis `new DefaultKeyResolver([m])` |
+| Confiance dans les certificats `x5c` | implémenter `X5cChainValidator` (ou un callback), puis `new VcSdk({x5cChainValidator})` |
+| Téléchargement des listes de statut (CORS, proxy, cache) | implémenter `StatusListFetcher`, ou passer une fonction `fetch` |
 | Clé dans un HSM / KMS | implémenter `Signer`, ou fournir une `CryptoKey` non-extractible |
 | Politique de confiance (registre, ETSI TL…) | implémenter `TrustPolicy` |
 
 ## 13. Choix techniques
 
 - **Dépendances.** `@sd-jwt/*` pour SD-JWT (conformité), `dcql` pour les requêtes, `jose`
-  (base64url), `valibot` (schémas W3C), `@noble/curves` (point secp256k1, EdDSA pour les clés
+  (base64url, import des certificats `x5c`), `valibot` (schémas W3C), `@noble/curves` (point secp256k1, EdDSA pour les clés
   Carmentis Ed25519), `@cmts-dev/carmentis-sdk-core` (≥ 1.17, pour les clés JWK).
 - **Packaging.** ESM d'abord (`"type": "module"`), build CJS fourni, dépendances externalisées
   (bundle d'environ 50 ko), `sideEffects: false`. `dcql` étant ESM-only, le build CJS exige
@@ -566,10 +645,12 @@ sdk.verifyVpToken(vpToken, {query, nonce, audience})
 
 - **Credentials sans clé holder (bearer)** : ils ne sont pas présentables, un holder binding est
   toujours exigé.
-- **Token Status List** : la vérification est déléguée à `@sd-jwt` (appel `fetch` vers l'URI du
-  statut) et n'est pas couverte par les tests.
-- **Résolution** : seuls `did:jwk`, les identités Carmentis et les associations statiques sont
-  résolus (pas encore de `did:web`, `did:key`, x5c ni métadonnées d'issuer).
+- **Token Status List** : seule la forme JWT (`statuslist+jwt`) est prise en charge, pas la forme
+  CWT. Aucun cache n'est fourni (à implémenter dans un `StatusListFetcher`). Le statut des credentials
+  W3C (`credentialStatus`, Bitstring Status List) n'est pas contrôlé.
+- **Résolution** : seuls `did:jwk`, les identités Carmentis, les associations statiques et `x5c`
+  (feuille uniquement, chaîne déléguée à un validateur) sont résolus (pas encore de `did:web`,
+  `did:key` ni métadonnées d'issuer).
 - **mdoc / ISO 18013-5** : non encore pris en charge.
 - **Clés KMS** : elles passent par le même chemin que les clés JWK, dont elles héritent, mais elles
   ne sont pas couvertes par les tests (un wallet KMS est nécessaire).

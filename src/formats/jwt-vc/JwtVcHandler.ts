@@ -7,7 +7,7 @@ import {toNumericDate} from "../../core/time";
 import {VerificationErrors, VerificationFailureReason, type VerificationResult} from "../../core/VerificationResult";
 import {isSameKey} from "../../crypto/jwk";
 import type {SignatureVerifier} from "../../crypto/Signer";
-import {Jws} from "../../jose/Jws";
+import {Jws, type JwsHeader} from "../../jose/Jws";
 import {isBoundTo} from "../../resolver/holderBinding";
 import {
     checkIssuerTrust,
@@ -80,7 +80,7 @@ export class JwtVcHandler implements CredentialFormatHandler {
             errors.add(VerificationFailureReason.MALFORMED, "The JWT iss does not match the credential issuer");
         }
 
-        const verifier = await this.resolveKey(issuer, jws.header.kid, context, errors, "issuer");
+        const verifier = await this.resolveKey(issuer, jws.header, context, errors, "issuer");
         if (verifier && !(await Jws.verify(jws, verifier))) {
             errors.add(VerificationFailureReason.INVALID_SIGNATURE, "Invalid issuer signature");
         }
@@ -156,7 +156,7 @@ export class JwtVcHandler implements CredentialFormatHandler {
         if (!holder) {
             errors.add(VerificationFailureReason.INVALID_HOLDER_BINDING, "The presentation does not name its holder");
         } else {
-            holderKey = await this.resolveKey(holder, jws.header.kid, context, errors, "holder");
+            holderKey = await this.resolveKey(holder, jws.header, context, errors, "holder");
             if (holderKey && !(await Jws.verify(jws, holderKey))) {
                 errors.add(VerificationFailureReason.INVALID_SIGNATURE, "Invalid presentation signature");
             }
@@ -199,13 +199,13 @@ export class JwtVcHandler implements CredentialFormatHandler {
 
     private async resolveKey(
         identifier: string,
-        kid: string | undefined,
+        header: JwsHeader,
         context: VerificationContext,
         errors: VerificationErrors,
         label: string,
     ): Promise<SignatureVerifier | undefined> {
         try {
-            return await context.keyResolver.resolve(identifier, {kid});
+            return await context.keyResolver.resolve(identifier, {kid: header.kid, header});
         } catch (error) {
             errors.add(VerificationFailureReason.UNRESOLVABLE_KEY, `Cannot resolve the ${label} key: ${(error as Error).message}`);
             return undefined;

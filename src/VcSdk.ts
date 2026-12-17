@@ -16,11 +16,22 @@ import type {
 } from "./formats/CredentialFormatHandler";
 import {CredentialFormatRegistry} from "./formats/CredentialFormatRegistry";
 import {DefaultKeyResolver, type KeyResolver} from "./resolver/KeyResolver";
+import {
+    toX5cChainValidator,
+    type X5cChainValidationCallback,
+    type X5cChainValidator,
+    X5cResolutionMethod,
+} from "./resolver/X5cResolutionMethod";
+import {type FetchFunction, type StatusListFetcher, toStatusListFetcher} from "./status/StatusListFetcher";
 import type {DcqlClaimPath} from "./dcql/DcqlClaimPaths";
 import {VcError, VcErrorCode} from "./core/errors";
 
 export interface VcSdkOptions {
-    /** Finds the keys of issuers and holders. Knows `did:jwk` and Carmentis identities by default. */
+    /**
+     * Finds the keys of issuers and holders. Knows `did:jwk` and Carmentis
+     * identities by default, and `x5c` signed tokens when an
+     * `x5cChainValidator` is given.
+     */
     keyResolver?: KeyResolver;
     /** Default trust policy of the verifications. */
     trust?: TrustPolicy;
@@ -28,6 +39,24 @@ export interface VcSdkOptions {
     clockToleranceSeconds?: number;
     /** Additional credential formats (tried before the built-in ones). */
     handlers?: CredentialFormatHandler[];
+    /**
+     * Default of `checkStatus`: whether to check the revocation status
+     * (Token Status List) of the credentials. True by default.
+     */
+    checkStatus?: boolean;
+    /**
+     * Downloads the status lists: a `StatusListFetcher`, or a `fetch`
+     * compatible function (e.g. the `fetch` of `@tauri-apps/plugin-http`,
+     * to avoid CORS in a webview). The global `fetch` by default.
+     */
+    statusListFetcher?: StatusListFetcher | FetchFunction;
+    /**
+     * Validates `x5c` certificate chains (trust anchors, SAN...). Used for
+     * the status list tokens (without it, their leaf certificate is
+     * accepted) and, when no `keyResolver` is given, to resolve the keys
+     * of `x5c` signed credentials.
+     */
+    x5cChainValidator?: X5cChainValidator | X5cChainValidationCallback;
 }
 
 export interface PresentOptions {
@@ -63,9 +92,17 @@ export interface VpTokenVerificationOptions extends PresentationVerificationOpti
 export class VcSdk {
     private readonly registry: CredentialFormatRegistry;
     private readonly keyResolver: KeyResolver;
+    private readonly statusListFetcher: StatusListFetcher;
+    private readonly x5cChainValidator: X5cChainValidator | undefined;
 
     constructor(private readonly options: VcSdkOptions = {}) {
-        this.keyResolver = options.keyResolver ?? new DefaultKeyResolver();
+        this.x5cChainValidator = toX5cChainValidator(options.x5cChainValidator);
+        // an x5c leaf is trusted for credentials only when a validator
+        // anchors it: otherwise anyone could sign under any `iss`
+        this.keyResolver = options.keyResolver ?? new DefaultKeyResolver(
+            this.x5cChainValidator ? [new X5cResolutionMethod(this.x5cChainValidator)] : [],
+        );
+        this.statusListFetcher = toStatusListFetcher(options.statusListFetcher);
         let registry = CredentialFormatRegistry.default();
         for (const handler of [...(options.handlers ?? [])].reverse()) registry = registry.with(handler);
         this.registry = registry;
@@ -89,7 +126,10 @@ export class VcSdk {
         return this.registry.parsePresentation(raw, format);
     }
 
-    /** Verifies the issuer signature, the validity period and the issuer trust of a credential. */
+    /**
+     * Verifies the issuer signature, the validity period, the revocation
+     * status and the issuer trust of a credential.
+     */
     async verifyCredential(
         credential: Credential | string,
         options: CredentialVerificationOptions = {},
@@ -110,7 +150,7 @@ export class VcSdk {
 
     /**
      * Verifies a presentation: issuer signature, holder binding, nonce,
-     * audience, validity periods and issuer trust.
+     * audience, validity periods, revocation status and issuer trust.
      */
     async verifyPresentation(
         presentation: Presentation | string,
@@ -159,6 +199,11 @@ export class VcSdk {
             clockToleranceSeconds: options.clockToleranceSeconds ??
                 this.options.clockToleranceSeconds ?? DEFAULT_CLOCK_TOLERANCE_SECONDS,
             trust: options.trust ?? this.options.trust,
+            checkStatus: options.checkStatus ?? this.options.checkStatus ?? true,
+            statusListFetcher: options.statusListFetcher
+                ? toStatusListFetcher(options.statusListFetcher)
+                : this.statusListFetcher,
+            x5cChainValidator: this.x5cChainValidator,
         };
     }
 

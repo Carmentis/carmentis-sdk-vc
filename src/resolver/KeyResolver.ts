@@ -4,10 +4,16 @@ import {decodeDidJwk, isDidJwk} from "../crypto/jwk";
 import {createSignatureVerifier, type VerificationKey} from "../crypto/keys";
 import type {SignatureVerifier} from "../crypto/Signer";
 import {createJwkVerifier} from "../crypto/WebCryptoKeys";
+import type {JwsHeader} from "../jose/Jws";
 
 export interface KeyResolutionOptions {
     /** `kid` header of the signed token, when present. */
     kid?: string;
+    /**
+     * JOSE header of the signed token, when the key may be found in it
+     * (`x5c`, see `X5cResolutionMethod`).
+     */
+    header?: JwsHeader;
 }
 
 /**
@@ -21,7 +27,8 @@ export interface KeyResolver {
 
 /** Resolves one kind of identifier (a DID method, an URL scheme...). */
 export interface KeyResolutionMethod {
-    isSupporting(identifier: string): boolean;
+    /** Whether this method resolves the identifier, given the header of the signed token. */
+    isSupporting(identifier: string, options?: KeyResolutionOptions): boolean;
 
     resolve(identifier: string, options?: KeyResolutionOptions): Promise<SignatureVerifier>;
 }
@@ -85,7 +92,7 @@ export class DefaultKeyResolver implements KeyResolver {
     }
 
     async resolve(identifier: string, options?: KeyResolutionOptions): Promise<SignatureVerifier> {
-        const method = this.methods.find((m) => m.isSupporting(identifier));
+        const method = this.methods.find((m) => m.isSupporting(identifier, options));
         if (!method) {
             throw new VcError(VcErrorCode.UNRESOLVABLE_KEY, `No key resolution method for identifier: ${identifier}`);
         }

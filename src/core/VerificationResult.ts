@@ -8,7 +8,17 @@ export enum VerificationFailureReason {
     EXPIRED = "expired",
     NOT_YET_VALID = "not_yet_valid",
     UNTRUSTED_ISSUER = "untrusted_issuer",
+    /** The status list marks the credential as invalid (status `0x01`). */
     REVOKED = "revoked",
+    /** The status list marks the credential as suspended (status `0x02`). */
+    SUSPENDED = "suspended",
+    /**
+     * The status of the credential could not be established: status list
+     * unreachable, malformed, badly signed, not about this credential or
+     * expired. Distinct from `REVOKED` / `SUSPENDED`, so that a caller may
+     * decide to block revoked credentials only.
+     */
+    STATUS_UNAVAILABLE = "status_unavailable",
     INVALID_HOLDER_BINDING = "invalid_holder_binding",
     INVALID_NONCE = "invalid_nonce",
     INVALID_AUDIENCE = "invalid_audience",

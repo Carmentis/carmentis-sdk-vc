@@ -90,7 +90,65 @@ if (!result.valid) console.log(result.errors);                 // every failed c
 
 A presentation is verified for: issuer signature, holder binding (`cnf` / subject), nonce,
 audience, validity periods (with a 60 s clock tolerance), issuer trust, and, for SD-JWT VC,
-the disclosures and the Token Status List when the credential has a `status` claim.
+the disclosures and the revocation status when the credential has a `status` claim.
+
+## Revocation status
+
+SD-JWT VCs carrying a `status.status_list = {uri, idx}` claim (IETF Token Status List) are
+checked on every `verifyCredential`, `verifyPresentation` and `verifyVpToken`. The status list token
+(`application/statuslist+jwt`) is downloaded, its signature, `typ`, `sub` (must be the `uri`) and
+`exp` are checked, then the status at `idx` is read (1, 2, 4 or 8 bits per status).
+
+| Outcome | `reason` |
+|---|---|
+| `0x00` VALID | — |
+| `0x01` INVALID | `REVOKED` |
+| `0x02` SUSPENDED | `SUSPENDED` |
+| other value | `UNKNOWN` |
+| list unreachable, wrong content type, invalid JWT, bad signature, wrong `sub`, expired | `STATUS_UNAVAILABLE` |
+
+The other checks keep running, so a policy such as "block revoked credentials only" is a filter on
+the reasons:
+
+```ts
+const result = await sdk.verifyCredential(credential);
+const blocking = result.errors.filter((e) => e.reason !== VerificationFailureReason.STATUS_UNAVAILABLE);
+```
+
+The status list key is, in this order: the leaf certificate of the `x5c` header, the `kid` / `iss`
+of the token (through the key resolver), the key of the credential issuer.
+`credential.getStatusReference()` returns `{uri, idx}` for display.
+
+**Fetching the lists.** By default the global `fetch` is used (10 s timeout). Inject a
+`StatusListFetcher` (`fetch(uri): Promise<string>`), or simply a `fetch` compatible function, in
+the SDK options or for a single call. In a Tauri webview, status endpoints usually send no CORS
+headers: route the requests through the HTTP plugin.
+
+```ts
+import {fetch as tauriFetch} from "@tauri-apps/plugin-http";
+
+// the plugin scope (capabilities) must allow the status list URLs
+const sdk = new VcSdk({statusListFetcher: tauriFetch});
+
+// or per call, e.g. with a caching fetcher
+await sdk.verifyCredential(credential, {statusListFetcher: {fetch: (uri) => cache.getOrFetch(uri)}});
+
+// or skip the check (no request at all)
+await sdk.verifyCredential(credential, {checkStatus: false});
+```
+
+**x5c.** Issuers signing with an X.509 certificate (`x5c` header, HAIP) are resolved by
+`X5cResolutionMethod`, which is not enabled by default: without a chain check, anyone could sign
+under any `iss`. Give a validator (trust anchors, SAN, dates: your policy, nothing is hard-coded),
+which also applies to the `x5c` of status list tokens:
+
+```ts
+const sdk = new VcSdk({
+    x5cChainValidator: async (chain, {identifier}) => myPki.validate(chain, identifier),
+});
+// or, accepting the leaf certificate as is:
+new VcSdk({keyResolver: new DefaultKeyResolver([new X5cResolutionMethod()])});
+```
 
 ## OpenID4VP with DCQL
 
@@ -111,7 +169,9 @@ result.claims;   // disclosed claims, by credential query id
 ## Extending
 
 - **Key resolution**: `new VcSdk({keyResolver: new DefaultKeyResolver([myMethod])})` where `myMethod`
-  implements `KeyResolutionMethod` (e.g. `did:web`). `StaticKeyResolutionMethod` maps fixed identifiers to keys.
+  implements `KeyResolutionMethod` (e.g. `did:web`). `StaticKeyResolutionMethod` maps fixed identifiers to keys,
+  `X5cResolutionMethod` resolves `x5c` certificates.
+- **Status lists**: implement `StatusListFetcher` (proxy, cache, CORS-free HTTP stack).
 - **Trust**: implement `TrustPolicy`, or use `AllowListTrustPolicy` / `CallbackTrustPolicy`.
 - **Formats**: implement `CredentialFormatHandler` and pass it in `new VcSdk({handlers: [...]})`.
 

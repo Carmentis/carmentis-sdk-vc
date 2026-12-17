@@ -7,6 +7,7 @@ import {VcError, VcErrorCode} from "../../core/errors";
 import type {HolderBinding} from "../../core/HolderBinding";
 import {parseNumericDate} from "../../core/time";
 import type {JwsHeader} from "../../jose/Jws";
+import {readStatusListReference, type StatusListReference} from "../../status/StatusList";
 import {sdJwtHasher} from "./sdJwtAdapters";
 
 /** `typ` header values of an SD-JWT VC (`vc+sd-jwt` is the legacy one). */
@@ -25,6 +26,7 @@ export interface SdJwtVcPayload {
     nbf?: number;
     exp?: number;
     cnf?: { jwk?: JWK; kid?: string };
+    status?: { status_list?: StatusListReference; [mechanism: string]: unknown };
 
     [claim: string]: unknown;
 }
@@ -137,6 +139,18 @@ export class SdJwtVcCredential<TClaims extends Record<string, unknown> = Record<
         if (cnf?.jwk) return {jwk: cnf.jwk};
         if (typeof cnf?.kid === "string") return {kid: cnf.kid};
         return undefined;
+    }
+
+    /**
+     * Entry of the credential in a Token Status List (`status.status_list`),
+     * `undefined` when the credential has none or when it is malformed.
+     */
+    getStatusReference(): StatusListReference | undefined {
+        try {
+            return readStatusListReference(this.payload.status);
+        } catch {
+            return undefined;
+        }
     }
 
     isSelectivelyDisclosable(): boolean {

@@ -6,6 +6,8 @@ import {VerificationErrors, VerificationFailureReason, type VerificationResult} 
 import type {Signer} from "../crypto/Signer";
 import type {DcqlClaimPath} from "../dcql/DcqlClaimPaths";
 import type {KeyResolver} from "../resolver/KeyResolver";
+import type {X5cChainValidator} from "../resolver/X5cResolutionMethod";
+import type {FetchFunction, StatusListFetcher} from "../status/StatusListFetcher";
 
 /** Options of a credential verification. */
 export interface CredentialVerificationOptions {
@@ -15,6 +17,17 @@ export interface CredentialVerificationOptions {
     clockToleranceSeconds?: number;
     /** Issuers to trust. Without a policy, the issuer trust is not checked. */
     trust?: TrustPolicy;
+    /**
+     * Whether to check the revocation status (Token Status List) of the
+     * credentials having a `status` claim. True by default.
+     */
+    checkStatus?: boolean;
+    /**
+     * Downloads the status lists, for this verification only: a
+     * `StatusListFetcher` or a `fetch` compatible function. Defaults to
+     * the fetcher of the `VcSdk`.
+     */
+    statusListFetcher?: StatusListFetcher | FetchFunction;
 }
 
 /** Options of a presentation verification. */
@@ -33,6 +46,12 @@ export interface VerificationContext {
     now: Date;
     clockToleranceSeconds: number;
     trust?: TrustPolicy;
+    /** Whether to check the revocation status, true when undefined. */
+    checkStatus?: boolean;
+    /** Downloads the status lists, with the global `fetch` when undefined. */
+    statusListFetcher?: StatusListFetcher;
+    /** Validates the `x5c` chains of the status list tokens. Without it, the leaf certificate is accepted. */
+    x5cChainValidator?: X5cChainValidator;
 }
 
 export interface PresentationVerificationContext extends VerificationContext {

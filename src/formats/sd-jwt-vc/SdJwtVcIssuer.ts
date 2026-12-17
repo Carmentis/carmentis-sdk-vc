@@ -33,6 +33,11 @@ export interface SdJwtVcIssueOptions<TClaims extends Record<string, unknown>> {
     validUntil?: Date;
     /** Token Status List entry, for revocation. */
     status?: { idx: number; uri: string };
+    /**
+     * Certificate chain of the issuer key (`x5c` header): base64 DER
+     * certificates, the leaf first (HAIP).
+     */
+    x5c?: string[];
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -96,7 +101,7 @@ export class SdJwtVcIssuer {
             compact = await instance.issue(
                 payload,
                 disclosureFrame as DisclosureFrame<typeof payload>,
-                {header: {typ: "dc+sd-jwt", ...(kid && {kid})}},
+                {header: {typ: "dc+sd-jwt", ...(kid && {kid}), ...(options.x5c && {x5c: [...options.x5c]})}},
             );
         } catch (cause) {
             throw new VcError(VcErrorCode.INVALID_ARGUMENT, `Cannot issue the SD-JWT VC: ${(cause as Error).message}`, {cause});

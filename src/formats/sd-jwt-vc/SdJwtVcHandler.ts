@@ -11,6 +11,7 @@ import type {SignatureVerifier} from "../../crypto/Signer";
 import {claimPathsToPresentationFrame} from "../../dcql/DcqlClaimPaths";
 import {Jws} from "../../jose/Jws";
 import {isBoundTo, resolveHolderBinding} from "../../resolver/holderBinding";
+import {checkCredentialStatus} from "../../status/checkCredentialStatus";
 import {
     checkIssuerTrust,
     checkPresentationRequest,
@@ -36,6 +37,7 @@ const ERROR_REASONS: Record<string, VerificationFailureReason> = {
     KEY_BINDING_SIGNATURE_INVALID: VerificationFailureReason.INVALID_HOLDER_BINDING,
     KEY_BINDING_SD_HASH_INVALID: VerificationFailureReason.INVALID_HOLDER_BINDING,
     STATUS_INVALID: VerificationFailureReason.REVOKED,
+    STATUS_VERIFICATION_FAILED: VerificationFailureReason.STATUS_UNAVAILABLE,
 };
 
 function sdJwtErrorReason(error: SdJwtVerificationError): VerificationFailureReason {
@@ -95,14 +97,18 @@ export class SdJwtVcHandler implements CredentialFormatHandler {
                 hasher: sdJwtHasher,
                 verifier: toSdJwtVerifier(verifier, sdJwtCredential.getHeader().alg),
             });
+            // the status is checked below by the SDK, with its own fetcher
+            // and status list verification
             const result = await instance.safeVerify(sdJwtCredential.serialize(), {
                 currentDate: toNumericDate(context.now),
                 skewSeconds: context.clockToleranceSeconds,
+                disableStatusVerification: true,
             });
             if (!result.success) {
                 for (const error of result.errors) errors.add(sdJwtErrorReason(error), error.message);
             }
         }
+        await this.checkStatus(sdJwtCredential, context, verifier, errors);
         await checkIssuerTrust(errors, context, sdJwtCredential);
         return errors.toResult();
     }
@@ -181,6 +187,7 @@ export class SdJwtVcHandler implements CredentialFormatHandler {
                 currentDate: toNumericDate(context.now),
                 skewSeconds: context.clockToleranceSeconds,
                 keyBindingNonce: keyBinding.payload.nonce ?? "",
+                disableStatusVerification: true,
             });
             if (!result.success) {
                 for (const error of result.errors) errors.add(sdJwtErrorReason(error), error.message);
@@ -192,6 +199,7 @@ export class SdJwtVcHandler implements CredentialFormatHandler {
                 errors, context, presentation.getNonce(), presentation.getAudience(), presentation.getIssuedAt(),
             );
         }
+        await this.checkStatus(credential, context, verifier, errors);
         await checkIssuerTrust(errors, context, credential);
         return errors.toResult();
     }
@@ -209,11 +217,21 @@ export class SdJwtVcHandler implements CredentialFormatHandler {
         errors: VerificationErrors,
     ): Promise<SignatureVerifier | undefined> {
         try {
-            return await context.keyResolver.resolve(credential.getIssuer(), {kid: credential.getHeader().kid});
+            const header = credential.getHeader();
+            return await context.keyResolver.resolve(credential.getIssuer(), {kid: header.kid, header});
         } catch (error) {
             errors.add(VerificationFailureReason.UNRESOLVABLE_KEY, `Cannot resolve the issuer key: ${(error as Error).message}`);
             return undefined;
         }
+    }
+
+    private checkStatus(
+        credential: SdJwtVcCredential,
+        context: VerificationContext,
+        issuerVerifier: SignatureVerifier | undefined,
+        errors: VerificationErrors,
+    ): Promise<void> {
+        return checkCredentialStatus(errors, context, credential.getPayload().status, credential.getIssuer(), issuerVerifier);
     }
 
     private async resolveHolderKey(binding: HolderBinding, context: VerificationContext): Promise<SignatureVerifier> {
