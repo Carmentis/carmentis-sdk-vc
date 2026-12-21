@@ -68,6 +68,37 @@ const diploma = await new JwtVcIssuer(issuer, {format: CredentialFormat.VC_JWT})
 const wire = credential.serialize();
 ```
 
+**HTTPS issuers (OpenID4VCI, HAIP).** By default `iss` is the identifier of the signer
+(`did:jwk:…` or Carmentis identity). An issuer identified by an HTTPS URL sets `issuer`, and
+publishes its key either in an `x5c` certificate chain or in its JWT VC Issuer Metadata:
+
+```ts
+import {encodeDidJwk, X509Certificate} from "@cmts-dev/carmentis-sdk-vc";
+
+// self-signed certificate, signed by the issuer key itself: works for every key the SDK
+// signs with (EC including secp256k1, EdDSA, RSA, ML-DSA, SLH-DSA, KMS keys)
+const certificate = await X509Certificate.createSelfSigned({
+    signer: issuer,
+    subject: {commonName: "Example issuer", organization: "Example", country: "FR"},
+    subjectAltNames: {dns: ["issuer.example"]},
+});
+
+const credential = await new SdJwtVcIssuer(issuer).issue({
+    vct: "https://issuer.example/vct/identity",
+    claims: {given_name: "Ada"},
+    issuer: "https://issuer.example/tenant",
+    x5c: [certificate.toX5c()],
+    holder: {jwk: holderJwk},          // the key of the OpenID4VCI proof → cnf.jwk
+    subject: encodeDidJwk(holderJwk),  // sub = did:jwk of the holder
+});
+```
+
+`X509Certificate.parse` reads DER, `x5c` or PEM certificates of any of these algorithms;
+`certificateChainMatchesKey(pem, jwk)` checks that an imported chain certifies a key, and
+`supportedJoseAlgorithms()` lists the algorithms to advertise in issuer metadata.
+`JwtVcIssuerMetadataResolutionMethod` resolves issuers publishing their keys at
+`/.well-known/jwt-vc-issuer` (`jwtVcIssuerMetadataUrl(issuer)`).
+
 ## Present and verify
 
 ```ts
@@ -148,6 +179,20 @@ const sdk = new VcSdk({
 });
 // or, accepting the leaf certificate as is:
 new VcSdk({keyResolver: new DefaultKeyResolver([new X5cResolutionMethod()])});
+```
+
+**Publishing status lists.** Issuers keep a `StatusList` per published list, persist it with
+`toBytes()` / `StatusList.fromBytes()`, and sign it as a token with `StatusListTokenIssuer`:
+
+```ts
+import {StatusList, StatusListTokenIssuer, TokenStatus} from "@cmts-dev/carmentis-sdk-vc";
+
+const list = StatusList.empty(131072, 2);       // 2 bits: VALID, INVALID, SUSPENDED
+list.setStatus(42, TokenStatus.SUSPENDED);
+const token = await new StatusListTokenIssuer(issuer).issue({
+    list, uri: "https://issuer.example/status/1", x5c: [certificate.toX5c()], ttlSeconds: 300,
+});
+// serve it with Content-Type: application/statuslist+jwt
 ```
 
 ## OpenID4VP with DCQL

@@ -19,8 +19,8 @@ export {createSigner, createSignatureVerifier} from "./crypto/keys";
 export type {SigningKey, VerificationKey} from "./crypto/keys";
 export {CarmentisSigner, CarmentisSignatureVerifier} from "./crypto/CarmentisKeys";
 export {CryptoKeySigner, CryptoKeySignatureVerifier, importJwkKeyPair} from "./crypto/WebCryptoKeys";
-export {JoseAlgorithm} from "./crypto/algorithms";
-export {decodeDidJwk, encodeDidJwk, jwkThumbprint} from "./crypto/jwk";
+export {JoseAlgorithm, supportedJoseAlgorithms} from "./crypto/algorithms";
+export {decodeDidJwk, encodeDidJwk, isSameKey, jwkThumbprint, toPublicJwk} from "./crypto/jwk";
 export {Jws} from "./jose/Jws";
 export type {DecodedJws, JwsHeader} from "./jose/Jws";
 
@@ -33,6 +33,19 @@ export {
 } from "./resolver/KeyResolver";
 export type {KeyResolutionMethod, KeyResolutionOptions, KeyResolver} from "./resolver/KeyResolver";
 export {CallbackX5cChainValidator, X5cResolutionMethod} from "./resolver/X5cResolutionMethod";
+export {
+    JWT_VC_ISSUER_WELL_KNOWN,
+    JwtVcIssuerMetadataResolutionMethod,
+    jwtVcIssuerMetadataUrl,
+} from "./resolver/JwtVcIssuerMetadataResolutionMethod";
+export type {
+    JwtVcIssuerMetadata,
+    JwtVcIssuerMetadataResolutionOptions,
+} from "./resolver/JwtVcIssuerMetadataResolutionMethod";
+
+// X.509
+export {certificateChainMatchesKey, pemChainToX5c, X509Certificate, x5cToPem} from "./x509/X509Certificate";
+export type {SelfSignedCertificateOptions, X509Subject, X509SubjectAltNames} from "./x509/X509Certificate";
 export type {
     X5cChainValidationCallback,
     X5cChainValidator,
@@ -49,6 +62,8 @@ export type {FetchFunction, HttpStatusListFetcherOptions, StatusListFetcher} fro
 export {StatusList, TokenStatus} from "./status/StatusList";
 export type {StatusListBits, StatusListReference} from "./status/StatusList";
 export {STATUS_LIST_JWT_TYPE, StatusListTokenVerifier} from "./status/StatusListTokenVerifier";
+export {StatusListTokenIssuer} from "./status/StatusListTokenIssuer";
+export type {StatusListTokenIssueOptions} from "./status/StatusListTokenIssuer";
 export type {StatusListTokenVerificationContext} from "./status/StatusListTokenVerifier";
 
 // Formats

@@ -115,6 +115,58 @@ export class StatusList {
         return new StatusList(bits, bytes);
     }
 
+    /**
+     * A list of `size` statuses, all `VALID`, to be filled with
+     * `setStatus`. `size` is rounded up to fill the last byte.
+     */
+    static empty(size: number, bits: StatusListBits = 1): StatusList {
+        if (!BITS.includes(bits)) {
+            throw new VcError(VcErrorCode.INVALID_ARGUMENT, "bits must be 1, 2, 4 or 8");
+        }
+        if (!Number.isSafeInteger(size) || size <= 0) {
+            throw new VcError(VcErrorCode.INVALID_ARGUMENT, `Invalid status list size: ${size}`);
+        }
+        const length = Math.ceil((size * bits) / 8);
+        if (length > MAX_LIST_BYTES) {
+            throw new VcError(VcErrorCode.INVALID_ARGUMENT, "The status list is too large");
+        }
+        return new StatusList(bits, new Uint8Array(length));
+    }
+
+    /**
+     * Restores a list saved with `toBytes`, e.g. from a database. The
+     * bytes are copied.
+     */
+    static fromBytes(bytes: Uint8Array, bits: StatusListBits): StatusList {
+        if (!BITS.includes(bits)) {
+            throw new VcError(VcErrorCode.INVALID_ARGUMENT, "bits must be 1, 2, 4 or 8");
+        }
+        if (bytes.length === 0 || bytes.length > MAX_LIST_BYTES) {
+            throw new VcError(VcErrorCode.INVALID_ARGUMENT, "Invalid status list bytes");
+        }
+        return new StatusList(bits, Uint8Array.from(bytes));
+    }
+
+    /** The packed, uncompressed statuses (a copy), to persist the list. */
+    toBytes(): Uint8Array {
+        return Uint8Array.from(this.bytes);
+    }
+
+    /** Sets the status at `index`, e.g. to revoke or suspend a credential. */
+    setStatus(index: number, status: number): void {
+        if (!Number.isSafeInteger(index) || index < 0 || index >= this.getSize()) {
+            throw new VcError(VcErrorCode.INVALID_ARGUMENT, `Index ${index} is out of the status list (size ${this.getSize()})`);
+        }
+        const max = (1 << this.bits) - 1;
+        if (!Number.isInteger(status) || status < 0 || status > max) {
+            throw new VcError(VcErrorCode.INVALID_ARGUMENT, `Status ${status} does not fit in ${this.bits} bits`);
+        }
+        const position = index * this.bits;
+        const shift = position & 7;
+        const byte = position >> 3;
+        this.bytes[byte] = (this.bytes[byte] & ~(max << shift)) | (status << shift);
+    }
+
     /** Encodes the list as a `status_list` claim. */
     async encode(): Promise<{ bits: StatusListBits; lst: string }> {
         const compressed = await transform(this.bytes, new CompressionStream("deflate"));

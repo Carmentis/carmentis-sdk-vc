@@ -1,9 +1,9 @@
-import {importX509} from "jose";
 import {VcError, VcErrorCode} from "../core/errors";
 import {isForbiddenAlgorithm} from "../crypto/algorithms";
 import type {SignatureVerifier} from "../crypto/Signer";
-import {CryptoKeySignatureVerifier} from "../crypto/WebCryptoKeys";
+import {createJwkVerifier} from "../crypto/WebCryptoKeys";
 import type {JwsHeader} from "../jose/Jws";
+import {X509Certificate} from "../x509/X509Certificate";
 import type {KeyResolutionMethod, KeyResolutionOptions} from "./KeyResolver";
 
 /** What an `X5cChainValidator` knows about the token carrying the chain. */
@@ -55,15 +55,11 @@ export function readX5c(header: JwsHeader | undefined): string[] | undefined {
     return x5c.every((cert) => typeof cert === "string" && BASE64.test(cert)) ? [...x5c] as string[] : undefined;
 }
 
-function toPem(der: string): string {
-    const lines = der.match(/.{1,64}/g) ?? [];
-    return `-----BEGIN CERTIFICATE-----\n${lines.join("\n")}\n-----END CERTIFICATE-----`;
-}
-
 /**
  * Resolves the key of a token signed with an X.509 certificate (`x5c`
  * header, e.g. HAIP issuers): the public key of the leaf certificate,
- * imported with WebCrypto.
+ * whatever its algorithm (EC including secp256k1, EdDSA, RSA, ML-DSA,
+ * SLH-DSA).
  *
  * The chain itself is checked by the optional `X5cChainValidator`.
  * WITHOUT a validator, any certificate carried by the token is accepted:
@@ -94,9 +90,11 @@ export class X5cResolutionMethod implements KeyResolutionMethod {
         if (this.validator && !(await this.validator.validate([...chain], {identifier, header: {...header}}))) {
             throw new VcError(VcErrorCode.UNRESOLVABLE_KEY, `The x5c certificate chain of ${identifier} is not trusted`);
         }
-        let key: CryptoKey;
+        let verifier: SignatureVerifier;
         try {
-            key = await importX509(toPem(chain[0]), header.alg, {extractable: true});
+            const jwk = X509Certificate.parse(chain[0]).getPublicJwk();
+            // an RSA key does not tell which RSA algorithm it signs with
+            verifier = await createJwkVerifier(jwk.kty === "RSA" ? {...jwk, alg: header.alg} : jwk);
         } catch (cause) {
             throw new VcError(
                 VcErrorCode.UNSUPPORTED_KEY,
@@ -104,6 +102,12 @@ export class X5cResolutionMethod implements KeyResolutionMethod {
                 {cause},
             );
         }
-        return CryptoKeySignatureVerifier.fromCryptoKey(key);
+        if (!verifier.isSupportingAlgorithm(header.alg)) {
+            throw new VcError(
+                VcErrorCode.UNSUPPORTED_KEY,
+                `The x5c leaf certificate key cannot verify ${header.alg} signatures`,
+            );
+        }
+        return verifier;
     }
 }

@@ -154,6 +154,8 @@ export async function decodeCarmentisIdentity(identifier: string): Promise<Publi
 function isAlgorithmAccepted(keyAlgorithm: string, algorithm: string): boolean {
     // EdDSA and Ed25519 (RFC 9864) name the same algorithm for an Ed25519 key
     if (ED25519_ALGORITHMS.includes(keyAlgorithm)) return ED25519_ALGORITHMS.includes(algorithm);
+    // the polymorphic EdDSA identifier (RFC 8037) also covers Ed448 keys
+    if (keyAlgorithm === JoseAlgorithm.ED448) return algorithm === JoseAlgorithm.ED448 || algorithm === JoseAlgorithm.EDDSA;
     return keyAlgorithm === algorithm;
 }
 

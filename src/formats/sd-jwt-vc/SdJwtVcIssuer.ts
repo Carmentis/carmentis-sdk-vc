@@ -38,6 +38,18 @@ export interface SdJwtVcIssueOptions<TClaims extends Record<string, unknown>> {
      * certificates, the leaf first (HAIP).
      */
     x5c?: string[];
+    /**
+     * `iss` claim. Defaults to the identifier of the signer (`did:jwk`
+     * or Carmentis identity). Set it to an HTTPS URL for issuers whose
+     * key is found through their `x5c` certificate (HAIP) or their
+     * `/.well-known/jwt-vc-issuer` metadata.
+     */
+    issuer?: string;
+    /**
+     * `kid` header. Defaults to the key id of the signer when the issuer
+     * is the signer identifier, and to none when `issuer` is given.
+     */
+    kid?: string;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -68,7 +80,10 @@ export class SdJwtVcIssuer {
         if (!options.vct) {
             throw new VcError(VcErrorCode.INVALID_ARGUMENT, "The vct of the credential is required");
         }
-        const issuer = await this.signer.getIdentifier();
+        if (options.issuer !== undefined && options.issuer.length === 0) {
+            throw new VcError(VcErrorCode.INVALID_ARGUMENT, "The issuer of the credential cannot be empty");
+        }
+        const issuer = options.issuer ?? await this.signer.getIdentifier();
         const subject = options.subject ?? (options.holder ? await holderIdentifierOf(options.holder) : undefined);
         const holderBinding = options.holder ? await toHolderBinding(options.holder) : undefined;
         const issuedAt = options.issuedAt ?? new Date();
@@ -95,7 +110,7 @@ export class SdJwtVcIssuer {
             signer: toSdJwtSigner(this.signer),
             signAlg: this.signer.getAlgorithm(),
         });
-        const kid = await this.signer.getKeyId();
+        const kid = options.kid ?? (options.issuer === undefined ? await this.signer.getKeyId() : undefined);
         let compact: string;
         try {
             compact = await instance.issue(
