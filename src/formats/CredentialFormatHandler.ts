@@ -3,10 +3,11 @@ import type {CredentialFormat} from "../core/CredentialFormat";
 import type {Presentation} from "../core/Presentation";
 import type {TrustPolicy} from "../core/TrustPolicy";
 import {VerificationErrors, VerificationFailureReason, type VerificationResult} from "../core/VerificationResult";
-import type {Signer} from "../crypto/Signer";
+import type {SignatureVerifier, Signer} from "../crypto/Signer";
+import type {JwsHeader} from "../jose/Jws";
 import type {DcqlClaimPath} from "../dcql/DcqlClaimPaths";
 import type {KeyResolver} from "../resolver/KeyResolver";
-import type {X5cChainValidator} from "../resolver/X5cResolutionMethod";
+import {readX5c, type X5cChainValidator} from "../resolver/X5cResolutionMethod";
 import type {FetchFunction, StatusListFetcher} from "../status/StatusListFetcher";
 
 /** Options of a credential verification. */
@@ -127,12 +128,17 @@ export async function checkIssuerTrust(
     errors: VerificationErrors,
     context: VerificationContext,
     credential: Credential,
+    signature?: { header?: JwsHeader; verifier?: SignatureVerifier },
 ): Promise<void> {
     if (!context.trust) return;
     const issuer = credential.getIssuer();
+    const x5c = readX5c(signature?.header);
+    const issuerKey = signature?.verifier ? await signature.verifier.getPublicJwk() : undefined;
     const trusted = await context.trust.isTrustedIssuer(issuer, {
         format: credential.getFormat(),
         types: credential.getTypes(),
+        ...(x5c && {x5c}),
+        ...(issuerKey && {issuerKey}),
     });
     if (!trusted) {
         errors.add(VerificationFailureReason.UNTRUSTED_ISSUER, `The issuer ${issuer} is not trusted`);

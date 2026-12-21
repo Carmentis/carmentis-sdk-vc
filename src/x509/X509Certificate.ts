@@ -280,6 +280,17 @@ export class X509Certificate {
         return bytesToHex(await digest("SHA-256", this.der)).toUpperCase();
     }
 
+    /**
+     * Whether the certificate belongs to a certification authority (`cA`
+     * of the basic constraints extension); `undefined` without that
+     * extension (e.g. version 1 root certificates).
+     */
+    isCertificateAuthority(): boolean | undefined {
+        const extension = this.certificate.tbsCertificate.extensions?.find((e) => e.extnID === id_ce_basicConstraints);
+        if (!extension) return undefined;
+        return AsnConvert.parse(extension.extnValue.buffer, BasicConstraints).cA;
+    }
+
     isSelfIssued(): boolean {
         return this.getSubject() === this.getIssuer();
     }
@@ -324,4 +335,69 @@ export async function certificateChainMatchesKey(chain: string | readonly string
         if (!(await certificates[i].verifySignature(certificates[i + 1].getPublicJwk()))) return false;
     }
     return true;
+}
+
+/** Options of `validateCertificatePath`. */
+export interface CertificatePathValidationOptions {
+    /**
+     * Trusted certificates (PEM, base64 DER or parsed): root or
+     * intermediate certification authorities, or end-entity certificates
+     * trusted as such (pinning).
+     */
+    trustAnchors: readonly (string | X509Certificate)[];
+    /** Date the certificates must be valid at, now by default. */
+    now?: Date;
+}
+
+/**
+ * Path validation of a certificate chain (`x5c` entries or PEM bundle,
+ * the leaf first) up to a trust anchor. The chain is valid when:
+ * - every certificate up to the anchor is valid at `now`;
+ * - each certificate is signed by the next one, whose subject is its
+ *   issuer, and every certificate signing another one is a CA;
+ * - a certificate of the chain is an anchor, or is signed by an anchor
+ *   (a CA valid at `now`): the anchor may be a root or an intermediate,
+ *   and the chain may stop before the root.
+ *
+ * Name constraints, policies, key usages and revocation (CRL, OCSP) are
+ * not checked.
+ */
+export async function validateCertificatePath(
+    chain: string | readonly string[],
+    options: CertificatePathValidationOptions,
+): Promise<boolean> {
+    const now = options.now ?? new Date();
+    let certificates: X509Certificate[];
+    let anchors: X509Certificate[];
+    try {
+        certificates = typeof chain === "string"
+            ? X509Certificate.parseChain(chain)
+            : chain.map((der) => X509Certificate.parse(der));
+        anchors = options.trustAnchors.flatMap((anchor) =>
+            anchor instanceof X509Certificate
+                ? [anchor]
+                : anchor.includes("-----BEGIN") ? X509Certificate.parseChain(anchor) : [X509Certificate.parse(anchor)],
+        );
+    } catch {
+        return false;
+    }
+    if (certificates.length === 0 || anchors.length === 0) return false;
+    const anchorFingerprints = new Set(await Promise.all(anchors.map((anchor) => anchor.getSha256Fingerprint())));
+
+    for (let i = 0; i < certificates.length; i++) {
+        const certificate = certificates[i];
+        if (!certificate.isValidAt(now)) return false;
+        // a certificate signing the previous one must be a CA
+        if (i > 0 && certificate.isCertificateAuthority() === false) return false;
+        if (anchorFingerprints.has(await certificate.getSha256Fingerprint())) return true;
+        for (const anchor of anchors) {
+            if (anchor.getSubject() !== certificate.getIssuer()) continue;
+            if (!anchor.isValidAt(now) || anchor.isCertificateAuthority() === false) continue;
+            if (await certificate.verifySignature(anchor.getPublicJwk())) return true;
+        }
+        const next = certificates[i + 1];
+        if (!next || next.getSubject() !== certificate.getIssuer()) return false;
+        if (!(await certificate.verifySignature(next.getPublicJwk()))) return false;
+    }
+    return false;
 }

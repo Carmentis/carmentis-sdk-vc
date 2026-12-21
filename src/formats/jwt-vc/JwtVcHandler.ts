@@ -85,7 +85,7 @@ export class JwtVcHandler implements CredentialFormatHandler {
             errors.add(VerificationFailureReason.INVALID_SIGNATURE, "Invalid issuer signature");
         }
         checkValidityPeriod(errors, context, jwtCredential.getValidFrom(), jwtCredential.getValidUntil(), "credential");
-        await checkIssuerTrust(errors, context, jwtCredential);
+        await checkIssuerTrust(errors, context, jwtCredential, {header: jws.header, verifier});
         return errors.toResult();
     }
 

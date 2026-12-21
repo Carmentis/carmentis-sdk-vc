@@ -109,7 +109,7 @@ export class SdJwtVcHandler implements CredentialFormatHandler {
             }
         }
         await this.checkStatus(sdJwtCredential, context, verifier, errors);
-        await checkIssuerTrust(errors, context, sdJwtCredential);
+        await checkIssuerTrust(errors, context, sdJwtCredential, {header: sdJwtCredential.getHeader(), verifier});
         return errors.toResult();
     }
 
@@ -200,7 +200,7 @@ export class SdJwtVcHandler implements CredentialFormatHandler {
             );
         }
         await this.checkStatus(credential, context, verifier, errors);
-        await checkIssuerTrust(errors, context, credential);
+        await checkIssuerTrust(errors, context, credential, {header: credential.getHeader(), verifier});
         return errors.toResult();
     }
 

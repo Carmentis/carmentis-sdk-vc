@@ -44,8 +44,8 @@ export type {
 } from "./resolver/JwtVcIssuerMetadataResolutionMethod";
 
 // X.509
-export {certificateChainMatchesKey, pemChainToX5c, X509Certificate, x5cToPem} from "./x509/X509Certificate";
-export type {SelfSignedCertificateOptions, X509Subject, X509SubjectAltNames} from "./x509/X509Certificate";
+export {certificateChainMatchesKey, pemChainToX5c, validateCertificatePath, X509Certificate, x5cToPem} from "./x509/X509Certificate";
+export type {CertificatePathValidationOptions, SelfSignedCertificateOptions, X509Subject, X509SubjectAltNames} from "./x509/X509Certificate";
 export type {
     X5cChainValidationCallback,
     X5cChainValidator,
